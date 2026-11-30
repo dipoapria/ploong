@@ -4,7 +4,7 @@ import { Sheet } from '../components/Sheet'
 import { Cici } from '../cici/Cici'
 import { Bubble } from '../components/Bubble'
 import { cloudConfigured } from '../lib/supabase'
-import { requestSync, signIn, signOut, signUp, useSync } from '../lib/sync'
+import { requestSync, resetPassword, signIn, signOut, signUp, updatePassword, useSync } from '../lib/sync'
 import { ago } from '../lib/analysis'
 import { SFX } from '../lib/sound'
 
@@ -16,7 +16,7 @@ export function AccountSheet() {
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
   const [show, setShow] = useState(false)
-  const [mode, setMode] = useState<'masuk' | 'daftar' | 'cekemail'>('masuk')
+  const [mode, setMode] = useState<'masuk' | 'daftar' | 'cekemail' | 'lupa' | 'lupaterkirim'>('masuk')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
@@ -26,6 +26,19 @@ export function AccountSheet() {
     setErr(null)
     setBusy(true)
     try {
+      if (sync.recovery) {
+        await updatePassword(pw)
+        SFX.yay()
+        a.toast('Kata sandi baru tersimpan! Pakai sandi ini untuk masuk di Ploong.')
+        setPw('')
+        return
+      }
+      if (mode === 'lupa') {
+        await resetPassword(email.trim())
+        setMode('lupaterkirim')
+        SFX.ding()
+        return
+      }
       if (mode === 'daftar') {
         const r = await signUp(email.trim(), pw)
         if (r === 'confirm') {
@@ -56,6 +69,38 @@ export function AccountSheet() {
           <Cici mood="sleepy" outfit={a.outfitView} />
           <Bubble text="Cloud-nya belum disambungkan ke proyek Supabase. Sementara ini semua data aman tersimpan di HP ini." />
         </div>
+      ) : sync.recovery ? (
+        <form className="authform" onSubmit={submit}>
+          <div className="say">
+            <Cici mood="wink" outfit={a.outfitView} />
+            <Bubble text="Bikin kata sandi baru ya, Kak. Kali ini jangan sampai lupa lagi. Hihi." />
+          </div>
+          <input id="auth-newpw" type={show ? 'text' : 'password'} autoComplete="new-password" required minLength={6} placeholder="Kata sandi baru (min. 6)" value={pw} onChange={e => setPw(e.target.value)} />
+          <button className="bigbtn small" disabled={busy || pw.length < 6}>
+            {busy ? 'Menyimpan…' : 'Simpan kata sandi baru'}
+          </button>
+        </form>
+      ) : mode === 'lupaterkirim' ? (
+        <div className="authform">
+          <div className="say">
+            <Cici mood="excited" outfit={a.outfitView} />
+            <Bubble text={`Link untuk bikin kata sandi baru sudah dikirim ke ${email}. Buka link itu (terbuka di browser), buat sandi baru, lalu balik ke Ploong dan Masuk.`} />
+          </div>
+          <button type="button" className="bigbtn small" onClick={() => setMode('masuk')}>
+            Kembali ke Masuk
+          </button>
+        </div>
+      ) : mode === 'lupa' ? (
+        <form className="authform" onSubmit={submit}>
+          <p className="muted small">Masukkan email akun Ploong. Cici kirim link untuk membuat kata sandi baru.</p>
+          <input id="auth-email-lupa" type="email" inputMode="email" autoComplete="email" required placeholder="nama@email.com" value={email} onChange={e => setEmail(e.target.value)} />
+          <button className="bigbtn small" disabled={busy || !email.includes('@')}>
+            {busy ? 'Mengirim…' : 'Kirim link'}
+          </button>
+          <button type="button" className="linkbtn" onClick={() => setMode('masuk')}>
+            Batal
+          </button>
+        </form>
       ) : loggedIn ? (
         <>
           <div className="say">
@@ -124,6 +169,11 @@ export function AccountSheet() {
           <button className="bigbtn small" disabled={busy || !email.includes('@') || pw.length < 6}>
             {busy ? 'Sebentar…' : mode === 'daftar' ? 'Daftar' : 'Masuk'}
           </button>
+          {mode === 'masuk' && (
+            <button type="button" className="linkbtn" onClick={() => setMode('lupa')}>
+              Lupa kata sandi?
+            </button>
+          )}
         </form>
       )}
       {err && (

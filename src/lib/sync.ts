@@ -11,6 +11,8 @@ const PREF_KEYS = ['settings', 'outfit', 'style', 'seenBadges']
 
 export interface SyncState {
   status: 'off' | 'idle' | 'syncing' | 'error'
+  /** true setelah membuka link "lupa kata sandi" dari email */
+  recovery?: boolean
   email?: string
   at?: number
   error?: string
@@ -82,6 +84,20 @@ export async function signIn(email: string, password: string) {
   if (error) throw new Error(pesan(error.message))
   requestSync(0)
 }
+/** Kirim email berisi link untuk membuat kata sandi baru (dibuka di browser). */
+export async function resetPassword(email: string) {
+  const c = await sb()
+  if (!c) throw new Error('Sinkron cloud belum disiapkan')
+  const { error } = await c.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })
+  if (error) throw new Error(pesan(error.message))
+}
+export async function updatePassword(password: string) {
+  const c = await sb()
+  if (!c) throw new Error('Sinkron cloud belum disiapkan')
+  const { error } = await c.auth.updateUser({ password })
+  if (error) throw new Error(pesan(error.message))
+  emit({ recovery: false })
+}
 export async function signOut() {
   const c = await sb()
   await c?.auth.signOut()
@@ -97,7 +113,8 @@ export async function initSync() {
     emit({ status: 'idle', email: data.session.user.email })
     requestSync(300)
   }
-  c.auth.onAuthStateChange((_e, session) => {
+  c.auth.onAuthStateChange((ev, session) => {
+    if (ev === 'PASSWORD_RECOVERY') emit({ recovery: true })
     if (session) {
       emit({ email: session.user.email, status: state.status === 'off' ? 'idle' : state.status })
     } else emit({ status: 'off', email: undefined })

@@ -18,6 +18,7 @@ import { Gallery } from './dev/Gallery'
 import { Ambient, spawnTap } from './components/Ambient'
 import { AccountSheet } from './flows/AccountSheet'
 import { TemaSheet } from './flows/TemaSheet'
+import { useSync } from './lib/sync'
 
 type Tab = 'home' | 'stats' | 'care' | 'me'
 const TABS: { id: Tab; name: string; Icon: () => JSX.Element }[] = [
@@ -51,6 +52,10 @@ function Shell() {
   }
 
   const fartTap = useRef(0)
+  const sync = useSync()
+  useEffect(() => {
+    if (sync.recovery) a.openSheet('account')
+  }, [sync.recovery]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!a.ready) return <div className="loading">Ploong…</div>
 
   const onTapFx = (e: React.PointerEvent<HTMLElement>) => {

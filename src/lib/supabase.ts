@@ -13,7 +13,7 @@ export function sb(): Promise<SupabaseClient> | null {
   if (!cloudConfigured) return null
   client ??= import('@supabase/supabase-js').then(m =>
     m.createClient(URL!, KEY!, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'ploong-auth' },
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'ploong-auth' },
     }),
   )
   return client
