@@ -176,11 +176,57 @@ export const SFX = {
   shock: () => tone({ f: 300, f2: 1400, t: 0.25, type: 'square', v: 0.05 }),
   ew: () => tone({ f: 260, f2: 180, t: 0.4, type: 'sawtooth', v: 0.05, vib: 9, vibDepth: 20 }),
   strain: () => tone({ f: 140, f2: 210, t: 0.8, type: 'sawtooth', v: 0.05, vib: 12, vibDepth: 14 }),
-  /** Ocehan Cici saat bicara: deretan bip imut dengan nada acak. */
+  /** Ocehan Cici: suku kata palsu dengan intonasi. Mode panjang mengikuti panjang kalimat. */
   babble: (text: string) => {
-    const n = Math.min(14, Math.max(3, Math.round(text.length / 7)))
-    for (let i = 0; i < n; i++) tone({ f: 640 + Math.random() * 420, t: 0.055, type: 'triangle', v: 0.06, d: i * 0.065 })
+    if (babbleMode === 'mati') return
+    const c = ac()
+    if (!c || !enabled) return
+    const long = babbleMode === 'panjang'
+    const n = long ? Math.min(46, Math.max(4, Math.round(text.length / 2.6))) : Math.min(12, Math.max(3, Math.round(text.length / 8)))
+    const ask = /\?\s*$/.test(text)
+    const shout = /!\s*$/.test(text) || /[A-Z]{4,}/.test(text)
+    const base = 620 + Math.random() * 60
+    let d = 0
+    for (let i = 0; i < n; i++) {
+      const tail = i / n
+      let f = base * (1 + (Math.random() - 0.5) * 0.35) * (1 - tail * 0.12)
+      if (ask && tail > 0.75) f *= 1 + (tail - 0.75) * 1.6
+      if (shout) f *= 1.12
+      const len = 0.05 + Math.random() * 0.06
+      const now = c.currentTime + d
+      const o = c.createOscillator()
+      const o2 = c.createOscillator()
+      const g = c.createGain()
+      const bp = c.createBiquadFilter()
+      o.type = 'triangle'
+      o2.type = 'sine'
+      o.frequency.setValueAtTime(f, now)
+      o.frequency.exponentialRampToValueAtTime(f * (Math.random() < 0.5 ? 1.18 : 0.86), now + len)
+      o2.frequency.setValueAtTime(f * 2, now)
+      bp.type = 'bandpass'
+      bp.frequency.value = 900 + Math.random() * 1400
+      bp.Q.value = 1.4
+      const v = (shout ? 0.11 : 0.08) * (long ? 1 : 0.85)
+      g.gain.setValueAtTime(0.0001, now)
+      g.gain.exponentialRampToValueAtTime(v, now + 0.012)
+      g.gain.exponentialRampToValueAtTime(0.0001, now + len)
+      o.connect(g)
+      o2.connect(bp).connect(g)
+      g.connect(c.destination)
+      o.start(now)
+      o2.start(now)
+      o.stop(now + len + 0.02)
+      o2.stop(now + len + 0.02)
+      // jeda antar "kata"
+      d += len + (Math.random() < 0.18 ? 0.09 : 0.018)
+    }
   },
+}
+
+export type BabbleMode = 'pendek' | 'panjang' | 'mati'
+let babbleMode: BabbleMode = 'panjang'
+export const setBabbleMode = (m: BabbleMode) => {
+  babbleMode = m
 }
 
 export type SfxName = keyof typeof SFX

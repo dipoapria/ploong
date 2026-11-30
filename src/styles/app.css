@@ -1902,20 +1902,20 @@ table.report {
     transform: none;
   }
 }
-.cici .arm {
-  transform-box: fill-box;
+.cici .armwrap {
+  transform-box: view-box;
 }
-.cici .arm-r {
-  transform-origin: 30% 90%;
+.cici .armwrap.arm-r {
+  transform-origin: 90px 142px;
 }
-.cici .arm-l {
-  transform-origin: 70% 90%;
+.cici .armwrap.arm-l {
+  transform-origin: 48px 146px;
 }
-.mood-excited .arm-r,
-.mood-love .arm-r {
+.mood-excited .armwrap.arm-r,
+.mood-love .armwrap.arm-r {
   animation: wave 0.45s ease-in-out infinite alternate;
 }
-.mood-excited .arm-l {
+.mood-excited .armwrap.arm-l {
   animation: wave 0.45s ease-in-out infinite alternate-reverse;
 }
 @keyframes wave {
@@ -2046,4 +2046,342 @@ table.report {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ---------- musiman & sembelit ---------- */
+.season {
+  background: var(--butter);
+  color: var(--butter-d);
+  font-weight: 800;
+  font-size: 13px;
+  padding: 10px 14px;
+  border-radius: 16px;
+}
+.constip {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.constip .cday {
+  text-align: center;
+  background: var(--butter);
+  color: var(--butter-d);
+  border-radius: 18px;
+  padding: 8px 4px;
+}
+.constip .cday b {
+  display: block;
+  font-family: var(--f-display);
+  font-size: 32px;
+  line-height: 1;
+}
+.constip .cday span {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+  display: block;
+}
+.constip p {
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.constip.info .cday {
+  background: var(--lilac);
+  color: var(--lilac-d);
+}
+.constip.danger .cday {
+  background: var(--danger-l);
+  color: var(--danger);
+}
+.constip.danger {
+  box-shadow: 0 0 0 2px var(--danger), 0 3px 0 var(--line);
+}
+
+/* ---------- Gaya Ploong: tombol ---------- */
+.app.tombol-petir .startbtn,
+.app.tombol-petir .fab {
+  position: relative;
+  overflow: hidden;
+}
+.app.tombol-petir .startbtn::after,
+.app.tombol-petir .fab::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.75) 50%, transparent 60%);
+  animation: sweep 2.4s ease-in-out infinite;
+}
+.app.tombol-petir .startbtn::before {
+  content: '⚡';
+  position: absolute;
+  right: 18px;
+  font-size: 20px;
+  animation: zap 1.2s steps(2) infinite;
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-70%);
+  }
+  to {
+    transform: translateX(70%);
+  }
+}
+@keyframes zap {
+  50% {
+    opacity: 0.2;
+  }
+}
+.app.tombol-emas .startbtn,
+.app.tombol-emas .fab {
+  background: linear-gradient(135deg, #ffe48a, #f2b807 45%, #fff2b3 55%, #e2a400);
+  box-shadow: 0 6px 0 #a87a12;
+  color: #4a3505;
+  position: relative;
+  overflow: hidden;
+}
+.app.tombol-emas .startbtn::after {
+  content: '✨';
+  position: absolute;
+  left: 18px;
+  animation: zap 1.6s infinite;
+}
+
+/* ---------- Gaya Ploong: logo ---------- */
+.brand span {
+  display: inline-block;
+}
+.brand.logo-goyang span {
+  animation: goyang 1.4s ease-in-out infinite;
+}
+@keyframes goyang {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  25% {
+    transform: translateY(-4px) rotate(-8deg);
+  }
+  50% {
+    transform: translateY(0) rotate(0);
+  }
+  75% {
+    transform: translateY(-2px) rotate(6deg);
+  }
+}
+
+/* ---------- Gaya Ploong: latar bergerak ---------- */
+.ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.top,
+.screens {
+  position: relative;
+  z-index: 1;
+}
+.ambient span {
+  position: absolute;
+  line-height: 1;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+.amb-rise {
+  bottom: -40px;
+  opacity: 0.22;
+  animation-name: rise;
+}
+.amb-bubble {
+  bottom: -40px;
+  border-radius: 50%;
+  border: 2px solid var(--pink);
+  opacity: 0.35;
+  animation-name: rise;
+}
+.amb-fall {
+  top: -40px;
+  opacity: 0.3;
+  animation-name: fall;
+}
+.amb-star {
+  opacity: 0.5;
+  color: var(--pink-d);
+  animation-name: twinkle2;
+  animation-timing-function: ease-in-out;
+}
+.amb-star.gold {
+  color: #f2c95a;
+}
+.amb-drift {
+  opacity: 0.35;
+  animation-name: drift;
+}
+.amb-bat {
+  top: 18%;
+  left: -40px;
+  font-size: 22px;
+  animation: bat 14s linear infinite;
+}
+@keyframes rise {
+  to {
+    transform: translateY(-115vh) translateX(20px) rotate(40deg);
+  }
+}
+@keyframes fall {
+  to {
+    transform: translateY(115vh) translateX(-30px) rotate(-120deg);
+  }
+}
+@keyframes twinkle2 {
+  0%,
+  100% {
+    opacity: 0.1;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.1);
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateX(-30vw);
+  }
+  to {
+    transform: translateX(80vw);
+  }
+}
+@keyframes bat {
+  0%,
+  70% {
+    transform: translateX(0) translateY(0);
+  }
+  85% {
+    transform: translateX(260px) translateY(-30px);
+  }
+  100% {
+    transform: translateX(520px) translateY(10px);
+  }
+}
+
+/* ---------- Gaya Ploong: sentuhan ---------- */
+.tapfx {
+  position: absolute;
+  z-index: 40;
+  pointer-events: none;
+  width: 0;
+  height: 0;
+}
+.tapfx.sentuhan-cipratan i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  border-radius: 50% 50% 50% 0;
+  background: #7bc6f0;
+  animation: splashout 0.6s ease-out forwards;
+}
+@keyframes splashout {
+  from {
+    transform: rotate(var(--a)) translateY(0) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(var(--a)) translateY(-34px) scale(0.4);
+    opacity: 0;
+  }
+}
+.tapfx.sentuhan-kentut {
+  font-size: 22px;
+  line-height: 0;
+  animation: puff 0.7s ease-out forwards;
+}
+@keyframes puff {
+  from {
+    transform: translate(-10px, -10px) scale(0.5);
+    opacity: 1;
+  }
+  to {
+    transform: translate(12px, -34px) scale(1.5);
+    opacity: 0;
+  }
+}
+
+/* ---------- Gaya Ploong: pilihan ---------- */
+.stylerow {
+  padding: 10px 0;
+  border-top: 1.5px dashed var(--line);
+}
+.card h3 + .stylerow {
+  border-top: 0;
+  padding-top: 0;
+}
+.stylerow .lbl {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+.stylechips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stylechip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  font-weight: 800;
+  font-size: 12.5px;
+  transition: transform 0.15s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.stylechip:active {
+  transform: scale(0.92);
+}
+.stylechip.on {
+  background: var(--pink-l);
+  border-color: var(--pink);
+  color: var(--pink-d);
+}
+.stylechip.locked {
+  opacity: 0.5;
+  border-style: dashed;
+}
+
+/* ---------- akun ---------- */
+.authform {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.authform input {
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 16px;
+  width: 100%;
+}
+.authform input:focus {
+  outline: none;
+  border-color: var(--pink);
+}
+.authform .codein {
+  font-family: var(--f-display);
+  font-size: 30px;
+  letter-spacing: 0.4em;
+  text-align: center;
 }

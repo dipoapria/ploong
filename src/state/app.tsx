@@ -1,12 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, dayKey, emptyDay, saveLog, setKV, updateDay, type Day, type Log } from '../lib/db'
-import { SFX, setSoundEnabled, type SfxName } from '../lib/sound'
+import { SFX, setBabbleMode, setSoundEnabled, type BabbleMode, type SfxName } from '../lib/sound'
 import { haptic, setHapticEnabled } from '../lib/haptics'
-import { byDay, gutScore, jimatSlots, levelOf, rhythm, totalXp, xpForLog, type Rhythm } from '../lib/analysis'
-import { BADGES, badgeById, earned, type Ctx as BadgeCtx } from '../lib/badges'
+import { byDay, gutScore, levelOf, rhythm, totalXp, xpForLog, type Rhythm } from '../lib/analysis'
+import { badgeById, earned, type Ctx as BadgeCtx } from '../lib/badges'
+import { DEFAULT_STYLE, THEMES, THEME_KEYS, type StyleCat } from '../lib/style'
+import { currentSeason, type Season } from '../lib/seasons'
+import { cloudSession, initSync, requestSync } from '../lib/sync'
 import { DEFAULT_OUTFIT, type Outfit } from '../cici/Cici'
-import { confettiBurst } from '../components/confetti'
+import { confettiBurst, type ConfettiKind } from '../components/confetti'
 
 export interface Settings {
   sound: boolean
@@ -14,10 +17,15 @@ export interface Settings {
   theme: 'auto' | 'light' | 'dark'
   nudges: boolean
   golden: boolean
+  seasonal: boolean
+  babble: BabbleMode
 }
-const DEFAULT_SETTINGS: Settings = { sound: true, haptic: true, theme: 'auto', nudges: true, golden: true }
+const DEFAULT_SETTINGS: Settings = { sound: true, haptic: true, theme: 'auto', nudges: true, golden: true, seasonal: true, babble: 'panjang' }
 
-export type SheetName = 'session' | 'log' | 'done' | 'return' | 'report' | 'wardrobe' | 'badge' | null
+/** Setelah berapa menit sesi terbuka dianggap "kelupaan". */
+export const FORGOT_MIN = 20
+
+export type SheetName = 'session' | 'log' | 'done' | 'return' | 'report' | 'wardrobe' | 'badge' | 'account' | null
 
 export interface Draft {
   startedAt: number
@@ -29,6 +37,7 @@ export interface Saved {
   log: Log
   xp: number
   bonus: string[]
+  gap: number
   newBadges: string[]
   levelUp: number | null
   rhythm: number
@@ -42,22 +51,27 @@ interface AppCtx {
   todayLogs: Log[]
   settings: Settings
   setSetting: <K extends keyof Settings>(k: K, v: Settings[K]) => void
+  /** baju yang disimpan Kakak */
   outfit: Outfit
+  /** baju yang sedang tampil (bisa tertimpa baju musiman) */
+  outfitView: Outfit
+  season: Season | null
   setOutfit: (o: Outfit) => void
-  jimat: string[]
-  toggleJimat: (id: string) => boolean
+  style: Record<StyleCat, string>
+  setStyle: (cat: StyleCat, id: string) => void
+  unlockedStyles: string[]
   earnedIds: string[]
   xp: number
   lvl: ReturnType<typeof levelOf>
   rh: Rhythm
   score: ReturnType<typeof gutScore>
   session: { startedAt: number } | null
-  play: (n: SfxName, arg?: never) => void
+  play: (n: SfxName) => void
   babble: (t: string) => void
   buzz: (k?: 'light' | 'medium' | 'heavy') => void
   toast: (t: string) => void
   toastText: string | null
-  confetti: () => void
+  confetti: (k?: ConfettiKind) => void
   sheet: SheetName
   openSheet: (s: SheetName) => void
   draft: Draft | null
@@ -92,6 +106,9 @@ export const setBadge = (n: number) => {
   }
 }
 
+const perayaanKind = (id: string): ConfettiKind =>
+  ({ 'perayaan-sayur': 'sayur', 'perayaan-kembangapi': 'kembangapi', 'perayaan-pelangi': 'pelangi', 'perayaan-bendungan': 'bendungan' })[id] as ConfettiKind ?? 'normal'
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const logsQ = useLiveQuery(() => db.logs.orderBy('startedAt').filter(l => !l.deleted).toArray(), [])
   const daysQ = useLiveQuery(async () => new Map((await db.days.toArray()).map(d => [d.date, d])), [])
@@ -103,7 +120,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const settings = { ...DEFAULT_SETTINGS, ...((kv.get('settings') as Partial<Settings>) ?? {}) }
   const outfit = (kv.get('outfit') as Outfit) ?? DEFAULT_OUTFIT
-  const jimat = (kv.get('jimat') as string[]) ?? []
+  const savedStyle = { ...DEFAULT_STYLE, ...((kv.get('style') as Partial<Record<StyleCat, string>>) ?? {}) }
   const session = (kv.get('session') as { startedAt: number } | null) ?? null
   const seen = kv.get('seenBadges') as string[] | undefined
 
@@ -116,18 +133,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const farts = useMemo(() => [...days.values()].reduce((s, d) => s + (d.farts ?? 0), 0), [days])
   const bctx: BadgeCtx = { logs, days, level: lvl.level, farts }
   const earnedIds = useMemo(() => earned(bctx), [logs, days, lvl.level, farts]) // eslint-disable-line react-hooks/exhaustive-deps
-  const activeJimat = jimat.filter(j => earnedIds.includes(j))
-  const rh = rhythm(logs, activeJimat.includes('ritme') ? 2 : 1)
+  const unlockedStyles = useMemo(() => earnedIds.map(id => badgeById(id)!.style), [earnedIds])
+  // gaya yang belum terbuka (mis. setelah data dihapus) kembali ke bawaan
+  const style = Object.fromEntries(
+    (Object.keys(DEFAULT_STYLE) as StyleCat[]).map(c => [c, savedStyle[c] === DEFAULT_STYLE[c] || unlockedStyles.includes(savedStyle[c]) ? savedStyle[c] : DEFAULT_STYLE[c]]),
+  ) as Record<StyleCat, string>
+  const rh = rhythm(logs)
   const score = gutScore(logs)
+  const season = settings.seasonal ? currentSeason() : null
+  const outfitView = season ? { ...outfit, ...season.outfit } : outfit
+
+  useEffect(() => void initSync(), [])
 
   // sinkronkan pengaturan ke modul suara/getar/tema
   useEffect(() => setSoundEnabled(settings.sound), [settings.sound])
   useEffect(() => setHapticEnabled(settings.haptic), [settings.haptic])
+  useEffect(() => setBabbleMode(settings.babble), [settings.babble])
   useEffect(() => {
     const root = document.documentElement
-    if (settings.theme === 'auto') delete root.dataset.theme
-    else root.dataset.theme = settings.theme
-  }, [settings.theme])
+    const apply = () => {
+      const t = THEMES[style.tema]
+      const sysDark = matchMedia('(prefers-color-scheme: dark)').matches
+      const dark = t?.forceDark || settings.theme === 'dark' || (settings.theme === 'auto' && sysDark)
+      if (t?.forceDark) root.dataset.theme = 'dark'
+      else if (settings.theme === 'auto') delete root.dataset.theme
+      else root.dataset.theme = settings.theme
+      THEME_KEYS.forEach(k => root.style.removeProperty(k))
+      if (t) Object.entries(dark ? t.dark : t.light).forEach(([k, v]) => root.style.setProperty(k, v))
+      const bg = getComputedStyle(root).getPropertyValue('--bg').trim()
+      document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', bg))
+    }
+    apply()
+    const mq = matchMedia('(prefers-color-scheme: dark)')
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [settings.theme, style.tema])
 
   const play = useCallback((n: SfxName) => {
     ;(SFX[n] as () => void)()
@@ -140,10 +180,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const toast = useCallback((t: string) => {
     setToastText(t)
     window.clearTimeout(tRef.current)
-    tRef.current = window.setTimeout(() => setToastText(null), 2600)
+    tRef.current = window.setTimeout(() => setToastText(null), 2800)
   }, [])
 
-  const confetti = useCallback(() => confettiBurst(activeJimat.includes('serat') ? 'leaf' : 'normal'), [activeJimat.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  const confetti = useCallback((k?: ConfettiKind) => confettiBurst(k ?? perayaanKind(style.perayaan)), [style.perayaan])
 
   const [sheet, setSheet] = useState<SheetName>(null)
   const [draftState, setDraft] = useState<Draft | null>(null)
@@ -155,34 +195,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSheet('badge')
   }
 
-  const setSetting = <K extends keyof Settings>(k: K, v: Settings[K]) => void setKV('settings', { ...settings, [k]: v })
-  const setOutfit = (o: Outfit) => void setKV('outfit', o)
-  const toggleJimat = (id: string) => {
-    if (jimat.includes(id)) {
-      void setKV('jimat', jimat.filter(j => j !== id))
-      return true
-    }
-    const slots = jimatSlots(lvl.level)
-    if (activeJimat.length >= slots) return false
-    void setKV('jimat', [...activeJimat, id])
-    return true
+  const kvSet = async (k: string, v: unknown) => {
+    await setKV(k, v)
+    requestSync()
   }
+  const setSetting = <K extends keyof Settings>(k: K, v: Settings[K]) => void kvSet('settings', { ...settings, [k]: v })
+  const setOutfit = (o: Outfit) => void kvSet('outfit', o)
+  const setStyle = (cat: StyleCat, id: string) => void kvSet('style', { ...style, [cat]: id })
 
   /* ---------- lencana baru di luar alur simpan (air, kentut, level) ---------- */
   useEffect(() => {
     if (!ready || seen === undefined || sheet === 'done') return
     const fresh = earnedIds.filter(id => !seen.includes(id))
     if (!fresh.length) return
-    void setKV('seenBadges', [...seen, ...fresh])
+    void kvSet('seenBadges', [...seen, ...fresh])
     const b = badgeById(fresh[0])!
     SFX.fanfare()
     haptic('heavy')
-    toast(`Lencana baru: ${b.icon} ${b.name}! Jimat terbuka`)
+    toast(`${b.secret ? 'Lencana rahasia' : 'Lencana baru'}: ${b.icon} ${b.name}! Gaya baru terbuka`)
   }, [ready, earnedIds.join(), seen?.length, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- sesi setor ---------- */
   const startSession = async () => {
-    await setKV('session', { startedAt: Date.now() })
+    const t = Date.now()
+    await setKV('session', { startedAt: t })
+    void cloudSession(t)
     setBadge(1)
     SFX.plop()
     haptic('medium')
@@ -193,16 +230,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const now = Date.now()
     setDraft({ startedAt: session.startedAt, endedAt: now, durationSec: Math.round((now - session.startedAt) / 1000), source: 'timer' })
     await setKV('session', null)
+    void cloudSession(null)
     setBadge(0)
     setSheet('log')
   }
   const cancelSession = async () => {
     await setKV('session', null)
+    void cloudSession(null)
     setBadge(0)
     await updateDay(dayKey(), d => {
       d.farts = (d.farts ?? 0) + 1
-      if (activeJimat.includes('angin')) d.bonusXp = (d.bonusXp ?? 0) + 2
     })
+    requestSync()
     SFX.fart('long')
     haptic('medium')
     setSheet(null)
@@ -215,7 +254,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const check = () => {
       if (document.visibilityState !== 'visible' || !sessionAt) return
       const min = (Date.now() - sessionAt) / 60000
-      setSheet(s => (s === 'log' || s === 'done' ? s : min > 25 ? 'return' : 'session'))
+      setSheet(s => (s === 'log' || s === 'done' ? s : min > FORGOT_MIN ? 'return' : 'session'))
     }
     check()
     document.addEventListener('visibilitychange', check)
@@ -226,28 +265,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const draft = override ?? draftState
     if (!draft) return
     const before = lvl.level
-    const { xp: gained, bonus } = xpForLog({ ...draft, bristol: extra.bristol }, activeJimat, today.water)
+    const prev = logs.filter(l => l.startedAt < draft.startedAt).pop()
+    const { xp: gained, bonus, gap } = xpForLog({ ...draft, bristol: extra.bristol }, prev?.startedAt ?? null)
     const log = await saveLog({ ...draft, ...extra, xp: gained })
-    const allLogs = [...logs, log]
+    requestSync(800)
+    const allLogs = [...logs, log].sort((a, b) => a.startedAt - b.startedAt)
     const after = levelOf(totalXp(allLogs, days)).level
     const nowEarned = earned({ logs: allLogs, days, level: after, farts })
     const newBadges = nowEarned.filter(id => !(seen ?? []).includes(id))
-    if (newBadges.length) await setKV('seenBadges', [...(seen ?? []), ...newBadges])
-    setSaved({ log, xp: gained, bonus, newBadges, levelUp: after > before ? after : null, rhythm: rhythm(allLogs, activeJimat.includes('ritme') ? 2 : 1).days })
+    if (newBadges.length) await kvSet('seenBadges', [...(seen ?? []), ...newBadges])
+    setSaved({ log, xp: gained, bonus, gap, newBadges, levelUp: after > before ? after : null, rhythm: rhythm(allLogs).days })
     setDraft(null)
     setSheet('done')
-    activeJimat.includes('perdana') ? SFX.plung() : SFX.plop()
+    SFX.plung()
     window.setTimeout(SFX.flush, 250)
-    window.setTimeout(activeJimat.includes('sultan') ? SFX.fanfare : SFX.yay, 1100)
+    const kind = gap >= 4 && unlockedStyles.includes('perayaan-bendungan') ? 'bendungan' : perayaanKind(style.perayaan)
+    window.setTimeout(kind === 'kembangapi' ? SFX.fanfare : SFX.yay, 1100)
+    if (kind === 'pelangi') window.setTimeout(() => SFX.fart('triple'), 400)
     if (after > before) window.setTimeout(SFX.levelUp, 1900)
     haptic('heavy')
-    window.setTimeout(confetti, 350)
+    window.setTimeout(() => confettiBurst(kind), 350)
   }
 
   /* ---------- catatan harian ---------- */
+  const day = (fn: (d: Day) => void) => {
+    void updateDay(tk, fn).then(() => requestSync())
+  }
   const addWater = () => {
     if (today.water >= 12) return
-    void updateDay(tk, d => {
+    day(d => {
       d.water += 1
     })
     SFX.glug()
@@ -258,7 +304,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }
   const toggleFactor = (f: string) => {
-    void updateDay(tk, d => {
+    day(d => {
       d.factors = d.factors.includes(f) ? d.factors.filter(x => x !== f) : [...d.factors, f]
     })
     SFX.tap()
@@ -266,14 +312,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }
   const toggleMission = (id: string) => {
     const on = !today.missions.includes(id)
-    void updateDay(tk, d => {
+    day(d => {
       d.missions = on ? [...d.missions, id] : d.missions.filter(x => x !== id)
     })
     on ? SFX.coin() : SFX.tap()
     haptic()
   }
   const toggleSymptom = (s: string) => {
-    void updateDay(tk, d => {
+    day(d => {
       if (s === '') d.symptoms = []
       else d.symptoms = d.symptoms.includes(s) ? d.symptoms.filter(x => x !== s) : [...d.symptoms, s]
     })
@@ -290,9 +336,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     settings,
     setSetting,
     outfit,
+    outfitView,
+    season,
     setOutfit,
-    jimat: activeJimat,
-    toggleJimat,
+    style,
+    setStyle,
+    unlockedStyles,
     earnedIds,
     xp,
     lvl,
@@ -323,5 +372,3 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
-
-export { BADGES }

@@ -122,7 +122,7 @@ export function Care() {
         {a.today.symptoms.length > 0 && <p className="muted small">Kalau sedang kambuh: rendam duduk air hangat 10–15 menit, 2–3× sehari, perbanyak air & serat, dan hindari ngeden.</p>}
       </div>
 
-      {a.jimat.includes('bebasdarah') && (
+      {bloodEvents.length > 0 && (
         <div className="card">
           <h3>
             Riwayat pemulihan <span className="sub">Plester Ajaib</span>

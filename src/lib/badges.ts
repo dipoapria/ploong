@@ -1,18 +1,12 @@
 import type { Day, Log } from './db'
-import { bestRun, daysWithoutBlood } from './analysis'
+import { DAY_MS, bestRun, daysWithoutBlood, startOfDay } from './analysis'
 
 /*
- * Lencana + Jimat.
- * Setiap lencana yang didapat membuka satu JIMAT. Jimat dipasang di slot (1 slot di Lv 1–2,
- * 2 slot di Lv 3–5, 3 slot di Lv 6+) dan memberi efek nyata di aplikasi:
- *  - Ekonomi   : menambah XP dengan syarat tertentu
- *  - Pelindung : menjaga ritme
- *  - Kosmetik  : suara, aura, konfeti
- *  - Wawasan   : membuka analisis / fitur tambahan
- * Jadi lencana bukan cuma pajangan: Kakak menyusun "build" jimat sesuai gaya setor sendiri.
+ * Lencana → Gaya Ploong.
+ * Setiap lencana membuka satu GAYA yang mengubah tampilan aplikasi: tema warna & latar bergerak,
+ * efek sentuhan, kulit tombol setor, jenis perayaan, logo, atau aura Cici.
+ * Lencana rahasia tidak menampilkan syaratnya sampai didapat.
  */
-
-export type JimatKind = 'Ekonomi' | 'Pelindung' | 'Kosmetik' | 'Wawasan'
 
 export interface Ctx {
   logs: Log[]
@@ -27,72 +21,52 @@ export interface Badge {
   name: string
   how: string
   target: number
+  secret?: boolean
+  /** id gaya yang dibuka (lihat lib/style.ts) */
+  style: string
   progress: (c: Ctx) => number
-  jimat: { name: string; kind: JimatKind; effect: string }
 }
 
 const countDays = (c: Ctx, f: (d: Day) => boolean) => [...c.days.values()].filter(f).length
+const maxGapBefore = (logs: Log[]) => {
+  let best = 0
+  for (let i = 1; i < logs.length; i++) best = Math.max(best, Math.round((startOfDay(logs[i].startedAt) - startOfDay(logs[i - 1].startedAt)) / DAY_MS))
+  return best
+}
 
 export const BADGES: Badge[] = [
+  { id: 'perdana', icon: '🚽', name: 'Setoran Perdana', how: 'Catat setoran pertama', target: 1, style: 'sentuhan-cipratan', progress: c => c.logs.length },
+  { id: 'pisang', icon: '🍌', name: 'Pisang Mulus ×7', how: 'Kumpulkan 7 setoran tipe 4', target: 7, style: 'tema-pisang', progress: c => c.logs.filter(l => l.bristol === 4).length },
+  { id: 'kilat', icon: '⚡', name: 'Kilat Kilat', how: '5 kali setor di bawah 5 menit', target: 5, style: 'tombol-petir', progress: c => c.logs.filter(l => l.durationSec != null && l.durationSec < 300).length },
+  { id: 'minum', icon: '💧', name: 'Si Paling Minum', how: 'Capai 8 gelas air di 5 hari', target: 5, style: 'tema-lautan', progress: c => countDays(c, d => d.water >= 8) },
+  { id: 'ritme', icon: '📅', name: 'Ritme Seminggu', how: 'Jaga ritme setor 7 hari', target: 7, style: 'logo-goyang', progress: c => bestRun(c.logs, 2) },
+  { id: 'zen', icon: '🧘', name: 'Anti Ngeden', how: '10 setoran dengan ngeden ringan (skala 1–2)', target: 10, style: 'tema-zen', progress: c => c.logs.filter(l => l.effort != null && l.effort <= 2).length },
+  { id: 'serat', icon: '🥦', name: 'Raja Serat', how: 'Centang "Sayur & buah" di 7 hari', target: 7, style: 'perayaan-sayur', progress: c => countDays(c, d => d.factors.includes('Sayur & buah')) },
+  { id: 'bebasdarah', icon: '🩹', name: 'Bebas Darah 14 Hari', how: '14 hari tanpa darah', target: 14, style: 'aura-hati', progress: c => (c.logs.length ? daysWithoutBlood(c.logs, c.days) : 0) },
+  { id: 'angin', icon: '💨', name: 'Raja Angin', how: 'Tekan "Batal, cuma kentut" 10 kali', target: 10, style: 'sentuhan-kentut', progress: c => c.farts },
+  { id: 'kalong', icon: '🦇', name: 'Setoran Kalong', how: 'Setor antara jam 00.00–03.59', target: 1, style: 'tema-kalong', progress: c => c.logs.filter(l => new Date(l.startedAt).getHours() < 4).length },
+  { id: 'detektif', icon: '🔍', name: 'Sebulan Lancar', how: 'Kumpulkan 30 setoran', target: 30, style: 'perayaan-kembangapi', progress: c => c.logs.length },
+  { id: 'sultan', icon: '👑', name: 'Sultan Kloset', how: 'Capai level 10', target: 10, style: 'tema-sultan', progress: c => c.level },
+  /* ---------- rahasia ---------- */
   {
-    id: 'perdana', icon: '🚽', name: 'Setoran Perdana', how: 'Catat setoran pertama', target: 1,
-    progress: c => c.logs.length,
-    jimat: { name: 'Plung Klasik', kind: 'Kosmetik', effect: 'Suara "plung" dan cipratan air setiap kali menyimpan setoran.' },
+    id: 'bendungan', icon: '🌊', name: 'Bendungan Jebol', secret: true, how: 'Akhirnya setor lagi setelah 4 hari atau lebih', target: 1, style: 'perayaan-bendungan',
+    progress: c => (maxGapBefore(c.logs) >= 4 ? 1 : 0),
   },
   {
-    id: 'pisang', icon: '🍌', name: 'Pisang Mulus ×7', how: 'Kumpulkan 7 setoran tipe 4', target: 7,
-    progress: c => c.logs.filter(l => l.bristol === 4).length,
-    jimat: { name: 'Aura Pisang', kind: 'Ekonomi', effect: 'Bonus bentuk ideal jadi +10 XP (dari +5), dan Cici berkilau keemasan.' },
+    id: 'subuh', icon: '🌅', name: 'Setoran Subuh', secret: true, how: 'Setor antara jam 04.00–05.59', target: 1, style: 'tema-fajar',
+    progress: c => c.logs.filter(l => [4, 5].includes(new Date(l.startedAt).getHours())).length,
   },
   {
-    id: 'kilat', icon: '⚡', name: 'Kilat Kilat', how: '5 kali setor di bawah 5 menit', target: 5,
-    progress: c => c.logs.filter(l => l.durationSec != null && l.durationSec < 300).length,
-    jimat: { name: 'Petir Kilat', kind: 'Ekonomi', effect: '+10 XP untuk setiap setor di bawah 5 menit. Cincin timer jadi bergaya petir.' },
+    id: 'kentut3', icon: '🌈', name: 'Kentut Beruntun', secret: true, how: '3 kali "cuma kentut" dalam sehari', target: 3, style: 'perayaan-pelangi',
+    progress: c => Math.max(0, ...[...c.days.values()].map(d => d.farts ?? 0)),
   },
   {
-    id: 'minum', icon: '💧', name: 'Si Paling Minum', how: 'Capai 8 gelas air di 5 hari', target: 5,
-    progress: c => countDays(c, d => d.water >= 8),
-    jimat: { name: 'Mata Air', kind: 'Ekonomi', effect: '+5 XP setiap setor di hari target 8 gelas sudah tercapai.' },
+    id: 'toiletday', icon: '🌍', name: 'Hari Toilet Sedunia', secret: true, how: 'Setor tanggal 19 November', target: 1, style: 'tombol-emas',
+    progress: c => c.logs.filter(l => new Date(l.startedAt).getMonth() === 10 && new Date(l.startedAt).getDate() === 19).length,
   },
   {
-    id: 'ritme', icon: '📅', name: 'Ritme Seminggu', how: 'Jaga ritme setor 7 hari', target: 7,
-    progress: c => bestRun(c.logs),
-    jimat: { name: 'Perisai Ritme', kind: 'Pelindung', effect: 'Ritme tahan bolong 2 hari (biasanya 1). Cici tidak sedih terlalu cepat.' },
-  },
-  {
-    id: 'zen', icon: '🧘', name: 'Anti Ngeden', how: '10 setoran dengan ngeden ringan (skala 1–2)', target: 10,
-    progress: c => c.logs.filter(l => l.effort != null && l.effort <= 2).length,
-    jimat: { name: 'Napas Zen', kind: 'Wawasan', effect: 'Panduan napas animasi di layar setor, supaya tidak ngeden sambil tahan napas.' },
-  },
-  {
-    id: 'serat', icon: '🥦', name: 'Raja Serat', how: 'Centang "Sayur & buah" di 7 hari', target: 7,
-    progress: c => countDays(c, d => d.factors.includes('Sayur & buah')),
-    jimat: { name: 'Daun Keberuntungan', kind: 'Kosmetik', effect: 'Konfeti perayaan jadi hujan daun & brokoli, plus +3 XP setiap setor.' },
-  },
-  {
-    id: 'bebasdarah', icon: '🩹', name: 'Bebas Darah 14 Hari', how: '14 hari tanpa darah', target: 14,
-    progress: c => (c.logs.length ? daysWithoutBlood(c.logs, c.days) : 0),
-    jimat: { name: 'Plester Ajaib', kind: 'Wawasan', effect: 'Membuka riwayat pemulihan ambeien di tab Rawat.' },
-  },
-  {
-    id: 'angin', icon: '💨', name: 'Raja Angin', how: 'Tekan "Batal, cuma kentut" 10 kali', target: 10,
-    progress: c => c.farts,
-    jimat: { name: 'Terompet Angin', kind: 'Kosmetik', effect: 'Tahan lama Cici = papan suara kentut. Setiap "cuma kentut" memberi +2 XP.' },
-  },
-  {
-    id: 'kalong', icon: '🦇', name: 'Setoran Kalong', how: 'Setor antara jam 00.00–03.59', target: 1,
-    progress: c => c.logs.filter(l => new Date(l.startedAt).getHours() < 4).length,
-    jimat: { name: 'Mode Kalong', kind: 'Ekonomi', effect: '+5 XP untuk setoran tengah malam. Cici menemani dengan mata ngantuk.' },
-  },
-  {
-    id: 'detektif', icon: '🔍', name: 'Sebulan Lancar', how: 'Kumpulkan 30 setoran', target: 30,
-    progress: c => c.logs.length,
-    jimat: { name: 'Kaca Pembesar', kind: 'Wawasan', effect: 'Detektif Pemicu menampilkan semua temuan, bukan hanya 3 teratas.' },
-  },
-  {
-    id: 'sultan', icon: '👑', name: 'Sultan Kloset', how: 'Capai level 10', target: 10,
-    progress: c => c.level,
-    jimat: { name: 'Mahkota Sultan', kind: 'Ekonomi', effect: 'Semua XP setor +20% dan fanfare kerajaan setiap simpan.' },
+    id: 'rajin', icon: '📝', name: 'Juru Catat Teliti', secret: true, how: '10 setoran dengan detail lengkap', target: 10, style: 'aura-bintang',
+    progress: c => c.logs.filter(l => l.effort != null && l.complete != null && l.blood != null && l.color != null).length,
   },
 ]
 

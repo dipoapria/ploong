@@ -36,7 +36,7 @@ export function ReturnSheet() {
   return (
     <Sheet open={open} label="Setoran yang terlupa">
       <div className="say">
-        <Cici mood="shy" outfit={a.outfit} />
+        <Cici mood="shy" outfit={a.outfitView} />
         <Bubble text={`Kak, tadi mulai setor jam ${fmtHM(start)} terus kabur ke sosmed ya? Hihi. Kira-kira berapa lama tadi?`} />
       </div>
       <div className="toggles">

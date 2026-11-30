@@ -13,6 +13,9 @@ import App from './App'
 
 registerSW({ immediate: true })
 
+// alat bantu uji di mode dev saja
+if (import.meta.env.DEV) void import('./lib/db').then(m => Object.assign(window, { ploongDb: m.db }))
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

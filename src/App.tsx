@@ -14,6 +14,9 @@ import { BadgeSheet, ReportSheet } from './flows/InfoSheets'
 import { CareIcon, ChartIcon, HomeIcon, MeIcon, SoundIcon, ToiletIcon } from './components/icons'
 import { registerConfetti } from './components/confetti'
 import { SFX } from './lib/sound'
+import { Gallery } from './dev/Gallery'
+import { Ambient, spawnTap } from './components/Ambient'
+import { AccountSheet } from './flows/AccountSheet'
 
 type Tab = 'home' | 'stats' | 'care' | 'me'
 const TABS: { id: Tab; name: string; Icon: () => JSX.Element }[] = [
@@ -46,12 +49,30 @@ function Shell() {
     a.buzz()
   }
 
+  const fartTap = useRef(0)
   if (!a.ready) return <div className="loading">Ploong…</div>
 
+  const onTapFx = (e: React.PointerEvent<HTMLElement>) => {
+    if (a.style.sentuhan === 'sentuhan-none') return
+    spawnTap(a.style.sentuhan, e.currentTarget, e.clientX, e.clientY)
+    if (a.style.sentuhan === 'sentuhan-kentut' && Date.now() - fartTap.current > 450) {
+      fartTap.current = Date.now()
+      SFX.fart('squeak')
+    }
+    if (a.style.sentuhan === 'sentuhan-cipratan') SFX.splash()
+  }
+
   return (
-    <main className="app">
+    <main className={`app ${a.style.tombol}`} onPointerDown={onTapFx}>
+      <Ambient tema={a.style.tema} />
       <header className="top">
-        <div className="brand">Ploong</div>
+        <div className={`brand ${a.style.logo}`} aria-label="Ploong">
+          {'Ploong'.split('').map((c, i) => (
+            <span key={i} style={{ animationDelay: `${i * 0.12}s` }}>
+              {c}
+            </span>
+          ))}
+        </div>
         <button className="iconbtn" aria-label={a.settings.sound ? 'Matikan suara' : 'Nyalakan suara'} onClick={() => a.setSetting('sound', !a.settings.sound)}>
           <SoundIcon on={a.settings.sound} />
         </button>
@@ -106,6 +127,7 @@ function Shell() {
       <WardrobeSheet />
       <BadgeSheet />
       <ReportSheet />
+      <AccountSheet />
 
       <AnimatePresence>
         {a.toastText && (
@@ -120,6 +142,7 @@ function Shell() {
 }
 
 export default function App() {
+  if (import.meta.env.DEV && location.hash === '#galeri') return <Gallery />
   return (
     <AppProvider>
       <Shell />

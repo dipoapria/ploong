@@ -117,7 +117,7 @@ export function LogSheet() {
         ))}
       </div>
       <div className="say">
-        <Cici mood={mood} outfit={a.outfit} bump={bump} />
+        <Cici mood={mood} outfit={a.outfitView} bump={bump} />
         <Bubble text={say} />
       </div>
       {flag && (

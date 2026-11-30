@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import { useApp } from '../state/app'
 import { Sheet } from '../components/Sheet'
 import { badgeById, type Ctx as BadgeCtx } from '../lib/badges'
-import { dec, jimatSlots, stats } from '../lib/analysis'
+import { CATS, styleById } from '../lib/style'
+import { dec, stats } from '../lib/analysis'
 import { SFX } from '../lib/sound'
 
 export function BadgeSheet() {
@@ -14,53 +15,59 @@ export function BadgeSheet() {
   const ctx: BadgeCtx = { logs: a.logs, days: a.days, level: a.lvl.level, farts }
   const prog = Math.min(b.target, b.progress(ctx))
   const got = a.earnedIds.includes(b.id)
-  const on = a.jimat.includes(b.id)
+  const st = styleById(b.style)!
+  const cat = CATS.find(c => c.id === st.cat)!
+  const on = a.style[st.cat] === st.id
+  const hidden = b.secret && !got
 
   return (
-    <Sheet open={open} onClose={() => a.openSheet(null)} label={`Lencana ${b.name}`}>
+    <Sheet open={open} onClose={() => a.openSheet(null)} label={`Lencana ${hidden ? 'rahasia' : b.name}`}>
       <div className="bdetail">
-        <span className={`bd big ${got ? '' : 'locked'}`}>{b.icon}</span>
-        <h2>{b.name}</h2>
-        <p className="muted">{b.how}</p>
-        <div className="bar">
-          <i style={{ width: `${(prog / b.target) * 100}%` }} />
-        </div>
-        <p className="small muted">
-          {prog} / {b.target}
-        </p>
+        <span className={`bd big ${got ? '' : 'locked'}`}>{hidden ? '❓' : b.icon}</span>
+        <h2>{hidden ? 'Lencana Rahasia' : b.name}</h2>
+        <p className="muted">{hidden ? 'Syaratnya rahasia. Petunjuk: masih seputar dunia per-setoran-an. Terus catat, nanti ketemu sendiri!' : b.how}</p>
+        {!hidden && (
+          <>
+            <div className="bar">
+              <i style={{ width: `${(prog / b.target) * 100}%` }} />
+            </div>
+            <p className="small muted">
+              {prog} / {b.target}
+            </p>
+          </>
+        )}
       </div>
       <div className={`jimatcard ${got ? '' : 'locked'}`}>
-        <span className="tag">Jimat · {b.jimat.kind}</span>
-        <b>{b.jimat.name}</b>
-        <p>{b.jimat.effect}</p>
+        <span className="tag">Membuka gaya · {cat.name}</span>
+        <b>
+          {hidden ? '???' : `${st.icon} ${st.name}`}
+        </b>
+        <p>{hidden ? 'Gaya rahasia untuk tampilan Ploong.' : st.desc}</p>
       </div>
       {got ? (
         <button
           className="bigbtn"
           onClick={() => {
-            const ok = a.toggleJimat(b.id)
-            if (!ok) {
-              SFX.uhoh()
-              a.toast(`Slot jimat penuh (${jimatSlots(a.lvl.level)} slot di Lv ${a.lvl.level}). Lepas satu dulu.`)
-              return
-            }
+            a.setStyle(st.cat, on ? defaultOf(st.cat) : st.id)
             if (on) SFX.whooshDown()
             else {
               SFX.sparkle()
               window.setTimeout(SFX.coin, 120)
+              if (st.cat === 'perayaan') window.setTimeout(() => a.confetti(st.id.replace('perayaan-', '') as never), 300)
             }
             a.buzz('medium')
-            a.toast(on ? `${b.jimat.name} dilepas` : `${b.jimat.name} terpasang!`)
+            a.toast(on ? `${st.name} dilepas` : `${st.name} dipakai!`)
           }}
         >
-          {on ? 'Lepas jimat' : 'Pasang jimat'}
+          {on ? 'Lepas gaya ini' : 'Pakai sekarang'}
         </button>
       ) : (
-        <p className="muted small center">Dapatkan lencananya dulu untuk membuka jimat ini.</p>
+        <p className="muted small center">Dapatkan lencananya dulu untuk membuka gaya ini.</p>
       )}
     </Sheet>
   )
 }
+const defaultOf = (cat: string) => ({ tema: 'tema-default', sentuhan: 'sentuhan-none', tombol: 'tombol-default', perayaan: 'perayaan-default', logo: 'logo-default', aura: 'aura-none' })[cat]!
 
 export function ReportSheet() {
   const a = useApp()

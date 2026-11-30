@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
-import { paletteOf } from './palette'
-import { itemById, type Slot } from './items'
+import { paletteOf, type Palette } from './palette'
+import { SEGS, itemById, type Item, type Slot } from './items'
 
 export type Mood =
   | 'happy'
@@ -18,19 +18,33 @@ export type Mood =
   | 'dizzy'
 
 export type Outfit = { color: string } & Partial<Record<Slot, string | null>>
+/** id gaya aura (lib/style) → jenis aura Cici */
+export const auraOf = (id: string) => (id === 'aura-hati' ? 'hati' : id === 'aura-bintang' ? 'bintang' : null)
 export const DEFAULT_OUTFIT: Outfit = { color: 'pink', head: 'pita-pink' }
 
 const INK = '#3A2030'
 const L = { x: 64, y: 84 }
 const R = { x: 96, y: 84 }
-const SEGS: [number, number, number][] = [
-  [122, 170, 9],
-  [108, 178, 12],
-  [92, 180, 15],
-  [74, 174, 18],
-  [62, 158, 20],
-  [66, 138, 22],
-]
+/** Lengan, lengkap dengan lengan baju kalau pakaian badannya punya. Koordinat sebelum diputar: pangkal di bawah, ujung di atas. */
+function Arm({ cx, cy, p, sleeve, uid }: { cx: number; cy: number; p: Palette; sleeve?: Item['sleeve']; uid: string }) {
+  return (
+    <g>
+      <clipPath id={uid}>
+        <ellipse cx={cx} cy={cy} rx={6.5} ry={11} />
+      </clipPath>
+      <ellipse cx={cx} cy={cy} rx={6.5} ry={11} fill={p.worm} />
+      {sleeve && (
+        <g clipPath={`url(#${uid})`}>
+          <rect x={cx - 8} y={cy + 11 - 22 * sleeve.len} width={16} height={22 * sleeve.len + 1} fill={sleeve.fill} />
+          {sleeve.lace &&
+            [0, 1, 2].map(k => <circle key={k} cx={cx - 2 + (k % 2) * 4} cy={cy - 6 + k * 6} r={1.2} fill="#fff" opacity={0.75} />)}
+          {sleeve.len < 1 && <rect x={cx - 8} y={cy + 11 - 22 * sleeve.len} width={16} height={1.6} fill="#3A2030" opacity={0.25} />}
+        </g>
+      )}
+      <ellipse cx={cx} cy={cy} rx={6.5} ry={11} fill="none" stroke={p.wormD} strokeWidth={2} />
+    </g>
+  )
+}
 
 function OpenEye({ x, y, small, tear }: { x: number; y: number; small?: boolean; tear?: boolean }) {
   return (
@@ -57,9 +71,9 @@ const Lashes = () => (
   </g>
 )
 const arcEye = (x: number, y: number) => `M${x - 9} ${y + 3} Q${x} ${y - 9} ${x + 9} ${y + 3}`
-const heart = (x: number, y: number, s = 1) =>
+const heart =(x: number, y: number, s = 1) =>
   `M ${x} ${y + 7 * s} C ${x - 13 * s} ${y - 3 * s}, ${x - 7 * s} ${y - 13 * s}, ${x} ${y - 5 * s} C ${x + 7 * s} ${y - 13 * s}, ${x + 13 * s} ${y - 3 * s}, ${x} ${y + 7 * s} Z`
-const spiral = (x: number, y: number) => `M${x - 7} ${y} a7 7 0 1 1 14 0 a5 5 0 1 1 -10 0 a3 3 0 1 1 6 0`
+const spiral =(x: number, y: number) => `M${x - 7} ${y} a7 7 0 1 1 14 0 a5 5 0 1 1 -10 0 a3 3 0 1 1 6 0`
 
 function Face({ mood }: { mood: Mood }) {
   const stroke = { fill: 'none', stroke: INK, strokeWidth: 3, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
@@ -253,8 +267,8 @@ interface Props {
   still?: boolean
   /** mata mengikuti jari/kursor */
   track?: boolean
-  /** kilau keemasan (Jimat Aura Pisang) */
-  aura?: boolean
+  /** aura di sekitar Cici (dari Gaya Ploong) */
+  aura?: boolean | 'hati' | 'bintang' | null
   /** ubah angka ini untuk memicu animasi loncat */
   bump?: number
   viewBox?: string
@@ -323,11 +337,14 @@ export function Cici({ mood = 'happy', outfit = DEFAULT_OUTFIT, still, track, au
 
   const draw = (slot: Slot, back = false) => {
     const it = itemById(outfit[slot])
-    if (!it || !!it.back !== back) return null
+    if (!it?.draw || !!it.back !== back) return null
     return <g className={`acc acc-${slot}`}>{it.draw(p, uid)}</g>
   }
   const bg = itemById(outfit.bg)
   const interactive = !!(onTap || onLongPress)
+  const worn = (['body', 'neck', 'tail'] as Slot[]).map(s => itemById(outfit[s])).filter(Boolean) as Item[]
+  const segItems = worn.filter(it => it.segs)
+  const sleeve = worn.find(it => it.sleeve)?.sleeve
 
   return (
     <svg
@@ -372,39 +389,66 @@ export function Cici({ mood = 'happy', outfit = DEFAULT_OUTFIT, still, track, au
           <clipPath id={`${uid}bg`}>
             <circle cx={80} cy={112} r={78} />
           </clipPath>
-          <g clipPath={`url(#${uid}bg)`}>{bg.draw(p, uid)}</g>
+          <g clipPath={`url(#${uid}bg)`}>{bg.draw?.(p, uid)}</g>
         </g>
       )}
       <ellipse cx={86} cy={193} rx={40} ry={5} fill="#3A2030" opacity={0.08} />
       <g ref={inner} className="ci-inner">
         {draw('body', true)}
         <g className="ci-body">
-          {SEGS.map(([x, y, r], i) => (
-            <g key={i} className="seg" style={{ ['--i' as string]: i }}>
-              <circle cx={x} cy={y} r={r} fill={p.worm} stroke={p.wormD} strokeWidth={2.2} />
-              <ellipse cx={x - r * 0.25} cy={y - r * 0.38} rx={r * 0.4} ry={r * 0.2} fill={p.belly} opacity={0.85} />
-            </g>
-          ))}
+          {SEGS.map(([x, y, r], i) => {
+            const wear = segItems.flatMap(it => it.segs!.filter(s => s.i === i))
+            return (
+              <g key={i} className="seg" style={{ ['--i' as string]: i }}>
+                <clipPath id={`${uid}s${i}`}>
+                  <circle cx={x} cy={y} r={r} />
+                </clipPath>
+                <circle cx={x} cy={y} r={r} fill={p.worm} stroke={p.wormD} strokeWidth={2.2} />
+                <ellipse cx={x - r * 0.25} cy={y - r * 0.38} rx={r * 0.4} ry={r * 0.2} fill={p.belly} opacity={0.85} />
+                {wear.some(s => s.clip) && (
+                  <>
+                    <g clipPath={`url(#${uid}s${i})`}>{wear.filter(s => s.clip).map((s, k) => <g key={k}>{s.draw(p, uid)}</g>)}</g>
+                    <ellipse cx={x - r * 0.3} cy={y - r * 0.42} rx={r * 0.38} ry={r * 0.16} fill="#fff" opacity={0.22} />
+                    <circle cx={x} cy={y} r={r} fill="none" stroke={p.wormD} strokeWidth={2.2} />
+                  </>
+                )}
+                {wear.filter(s => !s.clip).map((s, k) => (
+                  <g key={'u' + k}>{s.draw(p, uid)}</g>
+                ))}
+                {i === 0 && draw('tail')}
+              </g>
+            )
+          })}
         </g>
-        {draw('tail')}
-        {draw('body')}
-        <g transform="rotate(-40 42 140)">
-          <ellipse className="arm arm-l" cx={42} cy={140} rx={6.5} ry={11} fill={p.worm} stroke={p.wormD} strokeWidth={2} />
-        </g>
-        <g transform="rotate(40 96 134)">
-          <ellipse className="arm arm-r" cx={96} cy={134} rx={6.5} ry={11} fill={p.worm} stroke={p.wormD} strokeWidth={2} />
-        </g>
-        {draw('neck')}
         <g className="head">
           <circle cx={80} cy={82} r={42} fill={p.worm} stroke={p.wormD} strokeWidth={2.4} />
           <ellipse cx={62} cy={58} rx={13} ry={6} fill={p.belly} opacity={0.9} transform="rotate(-24 62 58)" />
           <Face mood={mood} />
           {draw('eyes')}
           {draw('face')}
+          <g transform="translate(3 0)">{draw('neck')}</g>
           {draw('head')}
         </g>
-        {draw('hand')}
-        {aura && (
+        <g className="armwrap arm-l">
+          <g transform="rotate(-40 42 140)">
+            <Arm cx={42} cy={140} p={p} sleeve={sleeve} uid={`${uid}al`} />
+          </g>
+        </g>
+        <g className="armwrap arm-r">
+          <g transform="translate(7 3)">{draw('hand')}</g>
+          <g transform="rotate(40 96 134)">
+            <Arm cx={96} cy={134} p={p} sleeve={sleeve} uid={`${uid}ar`} />
+          </g>
+        </g>
+        {aura === 'hati' && (
+          <g className="aura" fill="#FF6F9C">
+            <path d={heart(24, 62, 0.6)} />
+            <path d={heart(138, 44, 0.5)} />
+            <path d={heart(142, 132, 0.6)} />
+            <path d={heart(18, 130, 0.45)} />
+          </g>
+        )}
+        {(aura === true || aura === 'bintang') && (
           <g className="aura" fill="#FFD24A">
             <path d="M26 60 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z" />
             <path d="M136 40 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6z" />

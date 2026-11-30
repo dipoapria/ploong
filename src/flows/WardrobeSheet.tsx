@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useApp } from '../state/app'
 import { Sheet } from '../components/Sheet'
-import { Cici, type Mood, type Outfit } from '../cici/Cici'
+import { Cici, auraOf, type Mood, type Outfit } from '../cici/Cici'
 import { Bubble } from '../components/Bubble'
 import { ITEMS, SLOTS, itemsBySlot, type Slot } from '../cici/items'
 import { PALETTES } from '../cici/palette'
@@ -73,7 +73,7 @@ export function WardrobeSheet() {
         </button>
       </div>
       <div className="wd-stage">
-        <Cici mood={mood} outfit={o} track bump={bump} aura={a.jimat.includes('pisang')} className="wd-cici" onTap={() => react(pick(['love', 'wink', 'shy'] as Mood[]), 'Cantik nggak? Jawab jujur!')} />
+        <Cici mood={mood} outfit={o} track bump={bump} aura={auraOf(a.style.aura)} className="wd-cici" onTap={() => react(pick(['love', 'wink', 'shy'] as Mood[]), 'Cantik nggak? Jawab jujur!')} />
         <Bubble text={line} className="wd-bubble" />
       </div>
       <div className="wd-actions">

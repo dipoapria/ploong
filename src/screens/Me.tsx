@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useApp, type Settings } from '../state/app'
-import { Cici } from '../cici/Cici'
+import { Cici, auraOf } from '../cici/Cici'
 import { BADGES } from '../lib/badges'
-import { jimatSlots } from '../lib/analysis'
+import { CATS, STYLES, isDefault } from '../lib/style'
 import { exportAll, wipeAll } from '../lib/db'
+import { useSync } from '../lib/sync'
+import { cloudConfigured } from '../lib/supabase'
 import { SFX } from '../lib/sound'
 import { HangerIcon } from '../components/icons'
 
@@ -14,7 +16,7 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 export function Me() {
   const a = useApp()
   const [wipe, setWipe] = useState(0)
-  const slots = jimatSlots(a.lvl.level)
+  const sync = useSync()
   const pct = ((a.xp - a.lvl.from) / (a.lvl.to - a.lvl.from)) * 100
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => {
     a.setSetting(k, v)
@@ -38,7 +40,7 @@ export function Me() {
   return (
     <>
       <div className="card prof">
-        <Cici mood="proud" outfit={a.outfit} track aura={a.jimat.includes('pisang')} onTap={() => SFX.giggle()} />
+        <Cici mood="proud" outfit={a.outfitView} track aura={auraOf(a.style.aura)} onTap={() => SFX.giggle()} />
         <div>
           <span className="tag pinktag">Level {a.lvl.level}</span>
           <h2 className="ptitle">{a.lvl.title}</h2>
@@ -63,25 +65,42 @@ export function Me() {
 
       <div className="card">
         <h3>
-          Slot Jimat{' '}
-          <span className="sub">
-            {a.jimat.length}/{slots} terpasang · {slots < 3 ? `slot ${slots + 1} di Lv ${slots === 1 ? 3 : 6}` : 'slot penuh'}
-          </span>
+          Gaya Ploong <span className="sub">dibuka dari lencana</span>
         </h3>
-        <div className="jslots">
-          {Array.from({ length: 3 }, (_, i) => {
-            const id = a.jimat[i]
-            const b = BADGES.find(x => x.id === id)
-            const locked = i >= slots
-            return (
-              <button key={i} className={`jslot ${locked ? 'locked' : ''} ${b ? 'on' : ''}`} disabled={locked && !b} onClick={() => b && a.showBadge(b.id)}>
-                <span className="jic">{b ? b.icon : locked ? '🔒' : '+'}</span>
-                <small>{b ? b.jimat.name : locked ? `Lv ${i === 1 ? 3 : 6}` : 'Kosong'}</small>
-              </button>
-            )
-          })}
-        </div>
-        <p className="muted small">Setiap lencana membuka satu jimat. Pasang jimat untuk efek nyata: XP ekstra, perisai ritme, suara, atau wawasan baru.</p>
+        {CATS.map(c => {
+          const opts = STYLES.filter(s => s.cat === c.id)
+          return (
+            <div className="stylerow" key={c.id}>
+              <div className="lbl">{c.name}</div>
+              <div className="stylechips">
+                {opts.map(o => {
+                  const unlocked = isDefault(o.id) || a.unlockedStyles.includes(o.id)
+                  const from = BADGES.find(b => b.style === o.id)
+                  return (
+                    <button
+                      key={o.id}
+                      className={`stylechip ${a.style[c.id] === o.id ? 'on' : ''} ${unlocked ? '' : 'locked'}`}
+                      onClick={() => {
+                        if (!unlocked) {
+                          SFX.uhoh()
+                          a.toast(from?.secret ? 'Terkunci: dari lencana rahasia' : `Terkunci: dapatkan lencana "${from?.name}"`)
+                          return
+                        }
+                        a.setStyle(c.id, o.id)
+                        SFX.sparkle()
+                        a.buzz()
+                        if (c.id === 'perayaan') a.confetti()
+                      }}
+                    >
+                      <span>{unlocked ? o.icon : '🔒'}</span>
+                      {unlocked || !from?.secret ? o.name : '???'}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })}
       </div>
 
       <div className="card">
@@ -94,17 +113,18 @@ export function Me() {
         <div className="badges">
           {BADGES.map(b => {
             const got = a.earnedIds.includes(b.id)
+            const hidden = b.secret && !got
             return (
               <button
                 key={b.id}
-                className={`badge ${got ? '' : 'locked'} ${a.jimat.includes(b.id) ? 'equipped' : ''}`}
+                className={`badge ${got ? '' : 'locked'} ${a.unlockedStyles.includes(b.style) && Object.values(a.style).includes(b.style) ? 'equipped' : ''}`}
                 onClick={() => {
                   a.showBadge(b.id)
                   SFX.pop()
                 }}
               >
-                <span className="bd">{b.icon}</span>
-                {b.name}
+                <span className="bd">{hidden ? '❓' : b.icon}</span>
+                {hidden ? 'Rahasia' : b.name}
               </button>
             )
           })}
@@ -145,15 +165,49 @@ export function Me() {
         </div>
         <div className="set">
           <div>
+            Ocehan Cici<small>Bunyi "bicara" Cici saat muncul kalimat</small>
+          </div>
+          <div className="seg">
+            {(['pendek', 'panjang', 'mati'] as const).map(t => (
+              <button
+                key={t}
+                aria-pressed={a.settings.babble === t}
+                onClick={() => {
+                  set('babble', t)
+                  window.setTimeout(() => a.babble('Halo Kak! Ini suara Cici kalau lagi ngoceh panjang soal setoran tadi pagi, seru banget kan?'), 120)
+                }}
+              >
+                {t[0].toUpperCase() + t.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="set">
+          <div>
+            Baju musiman<small>Lebaran, 17 Agustus, Hari Toilet Sedunia, dll.</small>
+          </div>
+          <Switch on={a.settings.seasonal} onChange={v => set('seasonal', v)} label="Baju musiman otomatis" />
+        </div>
+        <div className="set">
+          <div>
             Kunci PIN<small>Segera hadir. Default mati supaya tetap sat-set</small>
           </div>
           <Switch on={false} onChange={() => a.toast('Kunci PIN segera hadir')} label="Kunci PIN" />
         </div>
         <div className="set">
           <div>
-            Akun & sinkron cloud<small>Segera: masuk via kode email atau Google</small>
+            Akun & sinkron cloud
+            <small>{!cloudConfigured ? 'Menunggu proyek Supabase disambungkan' : sync.status === 'off' ? 'Belum masuk' : sync.email}</small>
           </div>
-          <span className="chip">Segera</span>
+          <button
+            className="chip btnchip"
+            onClick={() => {
+              a.openSheet('account')
+              SFX.whoosh()
+            }}
+          >
+            {sync.status === 'off' ? 'Masuk' : 'Kelola'}
+          </button>
         </div>
       </div>
 

@@ -30,6 +30,20 @@ export const TAP_LINES = [
   'Kalau kentut bunyi "prett", itu bukan aib. Itu musik alami, Kak.',
   'Jangan tahan kentut di rapat. Gasnya nggak hilang, cuma pindah tempat.',
   'Cici sayang Kakak. Tapi Cici lebih sayang kalau Kakak minum 8 gelas air.',
+  'Kak, jangan colek-colek terus. Nanti Cici laporin ke Bu RT: "warga ini suka grepe cacing".',
+  'Feses itu kayak mantan: ditahan-tahan malah bikin sakit. Lepaskan!',
+  'Cici nggak punya pantat. Makanya Cici jagain pantat Kakak baik-baik.',
+  'Kalau kentut di tempat umum, salahkan kucing. Itu tips dari Cici, jangan bilang siapa-siapa.',
+  'Sembelit itu kayak macet Jakarta, Kak. Solusinya: serat, air, dan sabar.',
+] as const
+
+export const FART_LINES = [
+  'Prettt! Maaf, Kak. Itu bukan Cici, itu... angin lalu.',
+  'Brrrt! Simfoni nomor 5 dalam usus mayor.',
+  'Ups. Kalau baunya sampai ke HP Kakak, Cici nggak tanggung jawab.',
+  'Itu tadi kentut atau Kakak injak bebek karet?',
+  'Gas buang kualitas ekspor. Jangan dihirup dalam-dalam ya.',
+  'Pssst... yang diam-diam itu biasanya paling mematikan.',
 ] as const
 
 export const LONG_PRESS_LINES = [
@@ -75,7 +89,14 @@ export const DONE_LINES = {
 
 export const STREAK_BROKEN = [
   'Huhu... ritme setor kita putus. Cici sedih. Tapi jangan dipaksa ngeden ya, Kak. Mulai lagi pelan-pelan.',
-  'Udah 2 hari nggak setor. Cici nangis di pojokan. Minum air yang banyak & makan pepaya ya.',
+  'Udah lebih dari 3 hari nggak setor. Cici nangis di pojokan. Minum air yang banyak & makan pepaya ya.',
+  'Ususmu lagi mogok kerja, Kak. Ayo kita demo pakai air putih & sayur!',
+] as const
+
+export const COMEBACK_LINES = [
+  'BENDUNGAN JEBOL! Akhirnya, Kak! Cici sampai nangis terharu.',
+  'Setelah penantian panjang... dia datang juga! Selamat, Kak!',
+  'Tahanan berhasil dibebaskan! Perut lega, Cici bahagia.',
 ] as const
 
 export const WARDROBE_LINES = [

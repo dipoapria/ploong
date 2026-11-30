@@ -81,14 +81,14 @@ export function Stats() {
   const ins = useMemo(() => insights(a.logs, a.days), [a.logs, a.days])
   const [confirm, setConfirm] = useState<string | null>(null)
   const recent = [...a.logs].reverse().slice(0, 25)
-  const shownIns = a.jimat.includes('detektif') ? ins : ins.slice(0, 3)
+  const shownIns = ins
 
   if (!a.logs.length)
     return (
       <>
         <h2 className="title">Riwayat & Analisis</h2>
         <div className="card empty">
-          <Cici mood="sleepy" outfit={a.outfit} />
+          <Cici mood="sleepy" outfit={a.outfitView} />
           <p>
             Belum ada setoran. Tekan <b>Mulai Setor</b> di Beranda, nanti grafik, jam emas, dan detektif pemicu muncul di sini.
           </p>
@@ -169,7 +169,7 @@ export function Stats() {
 
       <div className="card">
         <h3>
-          Detektif Pemicu {a.jimat.includes('detektif') && <span className="sub">Kaca Pembesar aktif</span>}
+          Detektif Pemicu
         </h3>
         {shownIns.length ? (
           shownIns.map(x => (

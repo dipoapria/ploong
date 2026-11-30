@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../state/app'
-import { Cici, type Mood } from '../cici/Cici'
+import { Cici, auraOf, type Mood } from '../cici/Cici'
 import { Bubble } from '../components/Bubble'
 import { ToiletIcon } from '../components/icons'
-import { FACTS, LONG_PRESS_LINES, STREAK_BROKEN, TAP_LINES, greeting, pick } from '../lib/lines'
-import { addDays, ago, byDay, dominantZone, fmtClock, stats } from '../lib/analysis'
-import { FACTORS } from '../lib/analysis'
+import { FACTS, FART_LINES, LONG_PRESS_LINES, STREAK_BROKEN, TAP_LINES, greeting, pick } from '../lib/lines'
+import { FACTORS, addDays, ago, byDay, constipationTip, daysSince, dominantZone, fmtClock, stats } from '../lib/analysis'
 import { dayKey, getKV, setKV } from '../lib/db'
 import { SFX } from '../lib/sound'
 
@@ -22,10 +21,12 @@ const DAYN = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 
 export function Home() {
   const a = useApp()
-  const night = new Date().getHours() < 4 && a.jimat.includes('kalong')
-  const baseMood: Mood = a.rh.broken ? 'sad' : night ? 'sleepy' : 'happy'
+  const night = new Date().getHours() < 4
+  const ds = daysSince(a.rh.lastTs)
+  const tip = ds == null ? null : constipationTip(ds)
+  const baseMood: Mood = ds != null && ds >= 7 ? 'shocked' : a.rh.broken ? 'sad' : tip ? 'worried' : night ? 'sleepy' : 'happy'
   const [mood, setMood] = useState<Mood>(baseMood)
-  const [line, setLine] = useState(() => greeting())
+  const [line, setLine] = useState(() => a.season?.line ?? greeting())
   const [bump, setBump] = useState(0)
   const [factIdx, setFactIdx] = useState(() => Math.floor(Date.now() / 86_400_000) % FACTS.length)
   const back = useRef<number>()
@@ -65,9 +66,9 @@ export function Home() {
     react(r.mood, pick(TAP_LINES), r.sfx)
   }
   const onLong = () => {
-    if (a.jimat.includes('angin')) {
+    if (Math.random() < 0.6) {
       const k = pick(['short', 'long', 'squeak', 'triple'] as const)
-      react(pick(['ew', 'strain', 'wink'] as Mood[]), pick(['Prettt! Maaf, Kak. Terompet Angin aktif.', 'Itu bukan Cici. Itu... angin lalu.', 'Brrrt! Simfoni nomor 5 dalam usus mayor.']), () => SFX.fart(k))
+      react(pick(['ew', 'strain', 'wink'] as Mood[]), pick(FART_LINES), () => SFX.fart(k))
     } else react('shy', pick(LONG_PRESS_LINES), SFX.giggle)
   }
 
@@ -95,7 +96,7 @@ export function Home() {
   return (
     <>
       <div className="hero">
-        <Cici mood={mood} outfit={a.outfit} track bump={bump} aura={a.jimat.includes('pisang')} onTap={onTap} onLongPress={onLong} className="hero-cici" label="Cici. Ketuk untuk menyapa, tahan untuk menggelitik" />
+        <Cici mood={mood} outfit={a.outfitView} track bump={bump} aura={auraOf(a.style.aura)} onTap={onTap} onLongPress={onLong} className="hero-cici" label="Cici. Ketuk untuk menyapa, tahan untuk menggelitik" />
         <Bubble text={line} />
       </div>
 
@@ -122,7 +123,19 @@ export function Home() {
         </div>
       </div>
 
-      <button className="bigbtn" onClick={a.session ? () => a.openSheet('session') : a.startSession}>
+      {a.season && <div className="season">🎉 Cici pakai baju {a.season.name}! Matikan di Aku → Pengaturan kalau tidak mau.</div>}
+
+      {tip && ds != null && (
+        <div className={`card constip ${tip.level}`}>
+          <div className="cday">
+            <b>{ds}</b>
+            <span>hari belum setor</span>
+          </div>
+          <p>{tip.text}</p>
+        </div>
+      )}
+
+      <button className="bigbtn startbtn" onClick={a.session ? () => a.openSheet('session') : a.startSession}>
         <ToiletIcon size={30} />
         {a.session ? `Lanjut setor · ${fmtClock(sessionSec)}` : 'Mulai Setor'}
       </button>

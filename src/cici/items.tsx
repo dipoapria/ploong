@@ -9,13 +9,27 @@ import type { Palette } from './palette'
 
 export type Slot = 'head' | 'eyes' | 'face' | 'neck' | 'body' | 'hand' | 'tail' | 'bg'
 
+/*
+ * Supaya baju terlihat menyatu, pakaian badan digambar DI DALAM ruas badan (segs) dan dipotong
+ * mengikuti bentuk ruas, jadi ikut bergoyang. Lengan baju (sleeve) menempel di lengan, dan barang
+ * di tangan ikut bergerak bersama tangan.
+ * Ruas: 0 (122,170,r9) ujung ekor · 1 (108,178,r12) · 2 (92,180,r15) · 3 (74,174,r18) · 4 (62,158,r20) · 5 (66,138,r22) dada
+ */
+export interface SegDraw {
+  i: number
+  /** potong mengikuti lingkaran ruas */
+  clip?: boolean
+  draw: (p: Palette, uid: string) => ReactNode
+}
 export interface Item {
   id: string
   slot: Slot
   name: string
   /** digambar di belakang badan */
   back?: boolean
-  draw: (p: Palette, uid: string) => ReactNode
+  draw?: (p: Palette, uid: string) => ReactNode
+  segs?: SegDraw[]
+  sleeve?: { fill: string; len: number; lace?: boolean }
 }
 
 export const SLOTS: { id: Slot | 'color'; name: string; view: string }[] = [
@@ -68,7 +82,172 @@ const duck = (x: number, y: number, s: number) => (
   </g>
 )
 
+export const SEGS: [number, number, number][] = [
+  [122, 170, 9],
+  [108, 178, 12],
+  [92, 180, 15],
+  [74, 174, 18],
+  [62, 158, 20],
+  [66, 138, 22],
+]
+function box(i: number, fill: string) {
+  const [x, y, r] = SEGS[i]
+  return <rect x={x - r - 2} y={y - r - 2} width={2 * r + 4} height={2 * r + 4} fill={fill} />
+}
+function plaid(i: number) {
+  const [x, y, r] = SEGS[i]
+  return (
+    <g>
+      {box(i, '#3B6FD8')}
+      <g strokeWidth={3} opacity={0.75}>
+        {Array.from({ length: 7 }, (_, k) => (
+          <path key={'v' + k} d={`M${x - r + k * 7} ${y - r} V${y + r}`} stroke={k % 2 ? '#E2414F' : '#FFD24A'} />
+        ))}
+        {Array.from({ length: 7 }, (_, k) => (
+          <path key={'h' + k} d={`M${x - r} ${y - r + k * 7} H${x + r}`} stroke={k % 2 ? '#FFD24A' : '#E2414F'} />
+        ))}
+      </g>
+    </g>
+  )
+}
+function lace(i: number) {
+  const [x, y, r] = SEGS[i]
+  const dots: JSX.Element[] = []
+  for (let a = -r; a <= r; a += 7)
+    for (let b = -r; b <= r; b += 7) {
+      const off = ((b + r) / 7) % 2 ? 3.5 : 0
+      dots.push(<circle key={`${a},${b}`} cx={x + a + off} cy={y + b} r={1.3} fill="#fff" opacity={0.75} />)
+    }
+  return <g>{dots}</g>
+}
+function batik(i: number, base: string) {
+  const [x, y, r] = SEGS[i]
+  return (
+    <g>
+      {box(i, base)}
+      <g fill="none" stroke="#F3DDB3" strokeWidth={1.8} opacity={0.85}>
+        {Array.from({ length: 8 }, (_, k) => (
+          <path key={k} d={`M${x - r - 10 + k * 8} ${y + r} q4 -6 0 -12 q-4 -6 0 -12 q4 -6 0 -12 q-4 -6 0 -12`} />
+        ))}
+      </g>
+      {Array.from({ length: 4 }, (_, k) => (
+        <circle key={k} cx={x - r + 6 + k * 11} cy={y - 4 + (k % 2) * 8} r={1.6} fill="#F3DDB3" />
+      ))}
+    </g>
+  )
+}
+function jersey(id: string, name: string, c: string, accent: string, shorts: string, num: string): Item[] {
+  return [
+    {
+      id, slot: 'body', name, sleeve: { fill: c, len: 0.5 },
+      segs: [
+        {
+          i: 5, clip: true,
+          draw: () => (
+            <g>
+              {box(5, c)}
+              <rect x={44} y={114} width={4.5} height={48} fill={accent} />
+              <rect x={83.5} y={114} width={4.5} height={48} fill={accent} />
+              <path d="M57 120 L66 131 L75 120" fill="none" stroke={accent} strokeWidth={3.2} strokeLinejoin="round" />
+              <text x={66} y={153} textAnchor="middle" fontSize={14} fontWeight={800} fill={accent} fontFamily="Fredoka, sans-serif">
+                {num}
+              </text>
+            </g>
+          ),
+        },
+        {
+          i: 4, clip: true,
+          draw: () => (
+            <g>
+              {box(4, shorts)}
+              <rect x={40} y={140} width={46} height={4} fill={c} opacity={0.8} />
+            </g>
+          ),
+        },
+      ],
+    },
+  ]
+}
+function kebaya(id: string, name: string, cloth: string, accent: string, batikBase: string): Item[] {
+  return [
+    {
+      id, slot: 'body', name, sleeve: { fill: cloth, len: 1, lace: true },
+      segs: [
+        {
+          i: 5, clip: true,
+          draw: () => (
+            <g>
+              {box(5, cloth)}
+              {lace(5)}
+              <rect x={62} y={114} width={9} height={48} fill={accent} opacity={0.9} />
+              <path d="M52 158 Q66 150 80 158" fill="none" stroke={accent} strokeWidth={1.4} opacity={0.6} />
+            </g>
+          ),
+        },
+        {
+          i: 5,
+          draw: () => (
+            <g fill="#FFD24A" stroke="#C9A227" strokeWidth={0.8}>
+              <circle cx={66.5} cy={133} r={3.2} />
+              <circle cx={66.5} cy={143} r={2.6} />
+              <circle cx={66.5} cy={152} r={2.2} />
+            </g>
+          ),
+        },
+        ...[4, 3, 2].map(i => ({ i, clip: true, draw: () => batik(i, batikBase) })),
+      ],
+    },
+  ]
+}
+function hijab(id: string, name: string, c: string, shade: string, pin: string): Item {
+  return {
+    id, slot: 'head', name,
+    draw: () => (
+      <g>
+        <path
+          fillRule="evenodd"
+          d="M80 32 C118 32 130 60 128 92 C127 118 121 134 132 154 Q80 170 28 154 C39 134 33 118 32 92 C30 60 42 32 80 32 Z M44 91 A36 37 0 1 0 116 91 A36 37 0 1 0 44 91 Z"
+          fill={c}
+          stroke={shade}
+          strokeWidth={1.8}
+          strokeLinejoin="round"
+        />
+        <path d="M44 91 A36 37 0 0 1 116 91" fill="none" stroke={shade} strokeWidth={3} opacity={0.45} />
+        <path d="M40 132 Q60 146 80 140 M120 132 Q104 148 86 142 M50 60 Q62 46 80 44" fill="none" stroke={shade} strokeWidth={1.5} opacity={0.5} strokeLinecap="round" />
+        <circle cx={112} cy={124} r={3.6} fill={pin} stroke={shade} strokeWidth={1} />
+      </g>
+    ),
+  }
+}
+
 export const ITEMS: Item[] = [
+  hijab('hijab-pink', 'Hijab Pink', '#F7A9C4', '#D9628C', '#FFD24A'),
+  hijab('hijab-lilac', 'Hijab Ungu', '#CDB8F2', '#7258BD', '#FFFFFF'),
+  hijab('hijab-mint', 'Hijab Mint', '#A8E3CF', '#3E9C7C', '#FFD24A'),
+  hijab('hijab-hitam', 'Hijab Hitam', '#3A2D3A', '#1E141E', '#FF8FB1'),
+  {
+    id: 'sanggul', slot: 'head', name: 'Sanggul Melati',
+    draw: () => (
+      <g>
+        <ellipse cx={80} cy={36} rx={24} ry={16} fill="#3A2420" {...sk} />
+        <path d="M60 34 Q80 24 100 34 M64 42 Q80 34 96 42" fill="none" stroke="#5A3A30" strokeWidth={2} />
+        {[60, 68, 76, 84, 92, 100].map((x, k) => (
+          <circle key={x} cx={x} cy={48 + Math.abs(k - 2.5) * 1.6} r={3.2} fill="#fff" stroke="#E5DCC8" strokeWidth={0.8} />
+        ))}
+        <path d="M100 50 Q108 66 104 80" fill="none" stroke="#fff" strokeWidth={4} strokeDasharray="0.1 6" strokeLinecap="round" />
+      </g>
+    ),
+  },
+  {
+    id: 'pita-merahputih', slot: 'head', name: 'Pita Merah Putih',
+    draw: () => (
+      <g transform="translate(110 48) rotate(18) scale(1.25)">
+        <path d="M0 0 L-14 -10 Q-20 0 -14 11 Z" fill="#E2414F" {...sk} strokeWidth={1.1} />
+        <path d="M0 0 L14 -10 Q20 0 14 11 Z" fill="#fff" {...sk} strokeWidth={1.1} />
+        <circle r={4.5} fill="#E2414F" {...sk} strokeWidth={1.1} />
+      </g>
+    ),
+  },
   /* ---------------- KEPALA ---------------- */
   { id: 'pita-pink', slot: 'head', name: 'Pita Pink', draw: () => bow(110, 48, 1.25, '#E0608E') },
   { id: 'pita-polka', slot: 'head', name: 'Pita Ungu', draw: () => bow(110, 48, 1.25, '#9C7FD6') },
@@ -492,97 +671,123 @@ export const ITEMS: Item[] = [
   },
 
   /* ---------------- BADAN ---------------- */
+  ...jersey('jersey-merah', 'Jersey Merah', '#E2414F', '#FFFFFF', '#FFFFFF', '10'),
+  ...jersey('jersey-biru', 'Jersey Biru', '#3B6FD8', '#FFD24A', '#1F3F8A', '7'),
+  ...jersey('jersey-kuning', 'Jersey Kuning', '#FFD24A', '#2F8A6B', '#2F8A6B', '9'),
+  ...kebaya('kebaya-pink', 'Kebaya Pink', '#F6B3CB', '#D9628C', '#7A4A2A'),
+  ...kebaya('kebaya-putih', 'Kebaya Putih', '#FFF6EC', '#C9A227', '#5B3A24'),
+  ...kebaya('kebaya-lilac', 'Kebaya Ungu', '#D6C2F7', '#7258BD', '#3E3A6E'),
+  {
+    id: 'kaos', slot: 'body', name: 'Kaos Garis', sleeve: { fill: '#7BC6F0', len: 0.45 },
+    segs: [
+      {
+        i: 5, clip: true,
+        draw: () => (
+          <g>
+            {Array.from({ length: 10 }, (_, k) => (
+              <rect key={k} x={40} y={114 + k * 5} width={54} height={5} fill={k % 2 ? '#fff' : '#7BC6F0'} />
+            ))}
+          </g>
+        ),
+      },
+    ],
+  },
   {
     id: 'tutu', slot: 'body', name: 'Rok Tutu',
-    draw: () => (
-      <g>
-        <path d="M32 152 L38 170 L45 155 L52 172 L58 156 L64 173 L70 156 L77 172 L83 155 L90 170 L95 151 Q63 140 32 152 Z" fill="#FFB3D1" {...sk} />
-        <path d="M36 150 L42 163 L49 152 L56 165 L63 152 L70 165 L77 152 L84 164 L91 149 Q63 140 36 150 Z" fill="#FFD6E6" {...sk} strokeWidth={1.2} />
-      </g>
-    ),
+    segs: [
+      { i: 5, clip: true, draw: () => box(5, '#FFD6E6') },
+      {
+        i: 5,
+        draw: () => (
+          <g>
+            <path d="M36 152 L40 170 L47 156 L53 173 L59 157 L65 174 L71 157 L78 172 L84 155 L90 168 L94 150 Q65 160 36 152 Z" fill="#FFB3D1" {...sk} />
+            <path d="M39 151 L44 163 L50 154 L57 166 L63 155 L70 166 L76 154 L83 163 L90 149 Q65 158 39 151 Z" fill="#FFD6E6" {...sk} strokeWidth={1.2} />
+          </g>
+        ),
+      },
+    ],
   },
   {
     id: 'pelampung', slot: 'body', name: 'Pelampung Bebek',
-    draw: () => (
-      <g>
-        <ellipse cx={64} cy={152} rx={31} ry={11} fill="#FFD24A" {...sk} />
-        <path d="M40 150 Q64 158 88 150" fill="none" stroke="#fff" strokeWidth={3} opacity={0.6} />
-        {duck(94, 146, 0.55)}
-      </g>
-    ),
-  },
-  {
-    id: 'kaos', slot: 'body', name: 'Kaos Garis',
-    draw: (_p, u) => (
-      <g>
-        <clipPath id={`${u}kaos`}>
-          <circle cx={66} cy={138} r={22} />
-        </clipPath>
-        <g clipPath={`url(#${u}kaos)`}>
-          {Array.from({ length: 10 }, (_, i) => (
-            <rect key={i} x={40} y={114 + i * 5} width={54} height={5} fill={i % 2 ? '#fff' : '#7BC6F0'} />
-          ))}
-        </g>
-        <circle cx={66} cy={138} r={22} fill="none" {...sk} />
-      </g>
-    ),
+    segs: [
+      {
+        i: 5,
+        draw: () => (
+          <g>
+            <ellipse cx={66} cy={154} rx={31} ry={10} fill="#FFD24A" {...sk} />
+            <ellipse cx={66} cy={151} rx={20} ry={4} fill="#F2B807" opacity={0.5} />
+            <path d="M42 154 Q66 162 90 154" fill="none" stroke="#fff" strokeWidth={3} opacity={0.6} />
+            {duck(96, 148, 0.55)}
+          </g>
+        ),
+      },
+    ],
   },
   {
     id: 'jubah', slot: 'body', name: 'Jubah Super', back: true,
-    draw: () => <path d="M60 120 Q28 146 18 188 Q44 178 58 190 Q50 156 76 126 Z" fill="#E2414F" {...sk} />,
+    draw: () => <path d="M58 118 Q26 146 16 188 Q42 178 56 190 Q50 156 76 124 Z" fill="#E2414F" {...sk} />,
+    segs: [{ i: 5, draw: () => <path d="M50 122 Q66 132 84 120 L80 128 Q66 136 52 128 Z" fill="#E2414F" {...sk} strokeWidth={1.2} /> }],
   },
   {
     id: 'sabuk', slot: 'body', name: 'Sabuk Juara',
-    draw: () => (
-      <g>
-        <path d="M42 153 Q62 164 82 153 L82 162 Q62 173 42 162 Z" fill="#3A2030" />
-        <ellipse cx={62} cy={162} rx={12} ry={8.5} fill="#FFD24A" {...sk} />
-        <path d={star(62, 162, 5)} fill="#E0608E" />
-      </g>
-    ),
+    segs: [
+      { i: 5, clip: true, draw: () => <rect x={40} y={147} width={54} height={10} fill="#3A2030" /> },
+      {
+        i: 5,
+        draw: () => (
+          <g>
+            <ellipse cx={64} cy={153} rx={11} ry={8} fill="#FFD24A" {...sk} />
+            <path d={star(64, 153, 5)} fill="#E0608E" />
+          </g>
+        ),
+      },
+    ],
   },
   {
     id: 'hula', slot: 'body', name: 'Rok Hula',
-    draw: () => (
-      <g>
-        {Array.from({ length: 13 }, (_, i) => (
-          <path key={i} d={`M${40 + i * 4} 152 Q${38 + i * 4} 164 ${41 + i * 4} 176`} fill="none" stroke={i % 2 ? '#4CAF6E' : '#7ED39A'} strokeWidth={4} strokeLinecap="round" />
-        ))}
-        <path d="M38 151 Q63 160 90 150" fill="none" stroke="#C98B4E" strokeWidth={4} strokeLinecap="round" />
-        <circle cx={46} cy={152} r={4} fill="#FF5C8A" />
-      </g>
-    ),
+    segs: [
+      {
+        i: 5,
+        draw: () => (
+          <g>
+            {Array.from({ length: 13 }, (_, k) => (
+              <path key={k} d={`M${42 + k * 4} 153 Q${40 + k * 4} 165 ${43 + k * 4} 177`} fill="none" stroke={k % 2 ? '#4CAF6E' : '#7ED39A'} strokeWidth={4} strokeLinecap="round" />
+            ))}
+            <path d="M40 152 Q66 161 92 151" fill="none" stroke="#C98B4E" strokeWidth={4} strokeLinecap="round" />
+            <circle cx={48} cy={154} r={4} fill="#FF5C8A" />
+          </g>
+        ),
+      },
+    ],
   },
   {
     id: 'popok', slot: 'body', name: 'Popok',
-    draw: () => (
-      <g>
-        <path d="M40 160 Q64 152 88 160 Q90 188 64 192 Q38 188 40 160 Z" fill="#fff" {...sk} />
-        <rect x={40} y={158} width={9} height={7} rx={2} fill="#7BC6F0" />
-        <rect x={80} y={158} width={9} height={7} rx={2} fill="#7BC6F0" />
-        <path d={heart(64, 176, 0.5)} fill="#FFB3CB" />
-      </g>
-    ),
+    segs: [
+      {
+        i: 3, clip: true,
+        draw: () => (
+          <g>
+            {box(3, '#FFFFFF')}
+            <path d="M54 164 Q74 172 94 164" fill="none" stroke="#7BC6F0" strokeWidth={3} />
+            <path d={heart(76, 180, 0.45)} fill="#FFB3CB" />
+          </g>
+        ),
+      },
+      { i: 2, clip: true, draw: () => box(2, '#FFFFFF') },
+      {
+        i: 3,
+        draw: () => (
+          <g fill="#7BC6F0">
+            <rect x={56} y={163} width={8} height={6} rx={2} />
+            <rect x={86} y={163} width={8} height={6} rx={2} />
+          </g>
+        ),
+      },
+    ],
   },
   {
     id: 'sarung', slot: 'body', name: 'Sarung Kotak',
-    draw: (_p, u) => (
-      <g>
-        <clipPath id={`${u}sarung`}>
-          <path d="M40 150 Q66 142 94 154 L98 186 Q66 196 42 184 Z" />
-        </clipPath>
-        <path d="M40 150 Q66 142 94 154 L98 186 Q66 196 42 184 Z" fill="#3B6FD8" />
-        <g clipPath={`url(#${u}sarung)`} strokeWidth={3} opacity={0.75}>
-          {Array.from({ length: 8 }, (_, i) => (
-            <path key={'v' + i} d={`M${40 + i * 8} 140 V200`} stroke={i % 2 ? '#E2414F' : '#FFD24A'} />
-          ))}
-          {Array.from({ length: 7 }, (_, i) => (
-            <path key={'h' + i} d={`M30 ${146 + i * 7} H110`} stroke={i % 2 ? '#FFD24A' : '#E2414F'} />
-          ))}
-        </g>
-        <path d="M40 150 Q66 142 94 154 L98 186 Q66 196 42 184 Z" fill="none" {...sk} />
-      </g>
-    ),
+    segs: [4, 3, 2].map(i => ({ i, clip: true, draw: () => plaid(i) })),
   },
 
   /* ---------------- TANGAN ---------------- */
@@ -689,6 +894,26 @@ export const ITEMS: Item[] = [
     ),
   },
   { id: 'bebek-tangan', slot: 'hand', name: 'Bebek Karet', draw: () => duck(108, 116, 0.7) },
+  {
+    id: 'bendera', slot: 'hand', name: 'Bendera Merah Putih',
+    draw: () => (
+      <g>
+        <path d="M102 128 L108 86" stroke="#8B5A3C" strokeWidth={2.6} strokeLinecap="round" />
+        <path d="M108 87 Q118 83 130 88 L130 97 Q118 92 108 96 Z" fill="#E2414F" {...sk} strokeWidth={1} />
+        <path d="M108 96 Q118 92 130 97 L130 106 Q118 101 108 105 Z" fill="#fff" {...sk} strokeWidth={1} />
+      </g>
+    ),
+  },
+  {
+    id: 'ketupat', slot: 'hand', name: 'Ketupat',
+    draw: () => (
+      <g>
+        <path d="M108 98 L122 112 L108 126 L94 112 Z" fill="#9EDF7A" stroke="#4C8A2E" strokeWidth={1.6} strokeLinejoin="round" />
+        <path d="M101 105 L115 119 M115 105 L101 119 M108 98 L108 126 M94 112 L122 112" stroke="#4C8A2E" strokeWidth={1.1} />
+        <path d="M108 98 Q110 88 118 84 M108 98 Q104 90 98 88" fill="none" stroke="#4C8A2E" strokeWidth={1.8} strokeLinecap="round" />
+      </g>
+    ),
+  },
   {
     id: 'terompet', slot: 'hand', name: 'Terompet Pesta',
     draw: () => (

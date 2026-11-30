@@ -45,8 +45,8 @@ export function byDay(logs: Log[]) {
 }
 
 /* ---------------- Ritme (streak) ----------------
- * BAB normal: 3×/hari s.d. 3×/minggu, jadi bolong 1 hari tidak memutus ritme.
- * Ritme putus kalau 2 hari penuh berturut-turut tanpa setor (3 hari dengan Perisai Ritme).
+ * BAB normal: 3×/hari s.d. 3×/minggu, jadi bolong 2 hari tidak memutus ritme.
+ * Ritme putus kalau 3 hari penuh berturut-turut tanpa setor (di bawah 3×/minggu = sembelit).
  * Tujuannya supaya Kakak tidak memaksa ngeden demi streak.
  */
 export interface Rhythm {
@@ -69,7 +69,7 @@ export function runs(logs: Log[], tolerance: number) {
   }
   return out
 }
-export function rhythm(logs: Log[], tolerance = 1, now = Date.now()): Rhythm {
+export function rhythm(logs: Log[], tolerance = 2, now = Date.now()): Rhythm {
   const rs = runs(logs, tolerance)
   const today = startOfDay(now)
   const lastTs = logs.length ? Math.max(...logs.map(l => l.startedAt)) : null
@@ -80,7 +80,7 @@ export function rhythm(logs: Log[], tolerance = 1, now = Date.now()): Rhythm {
   if (gap > tolerance) return { days: 0, broken: true, prev: daysBetween(r.start, r.end) + 1, todayDone, lastTs }
   return { days: daysBetween(r.start, today) + 1, broken: false, prev: 0, todayDone, lastTs }
 }
-export const bestRun = (logs: Log[], tolerance = 1) => Math.max(0, ...runs(logs, tolerance).map(r => daysBetween(r.start, r.end) + 1))
+export const bestRun = (logs: Log[], tolerance = 2) => Math.max(0, ...runs(logs, tolerance).map(r => daysBetween(r.start, r.end) + 1))
 
 /* ---------------- Skor Usus ---------------- */
 export function gutScore(logs: Log[], now = Date.now()): { score: number | null; label: string } {
@@ -265,41 +265,38 @@ export function missionDone(id: string, day: Day, todayLogs: Log[]) {
 }
 
 /* ---------------- XP & level ---------------- */
-export function xpForLog(log: Pick<Log, 'bristol' | 'durationSec' | 'startedAt'>, jimat: string[], waterToday: number) {
-  const has = (id: string) => jimat.includes(id)
+/** Hari kalender sejak setor terakhir (0 = hari ini sudah setor). */
+export const daysSince = (ts: number | null, now = Date.now()) => (ts == null ? null : daysBetween(ts, now))
+
+export function xpForLog(log: Pick<Log, 'bristol' | 'durationSec' | 'startedAt'>, prevTs: number | null) {
   let xp = 10
   const bonus: string[] = []
   if (log.bristol === 3 || log.bristol === 4) {
-    const b = has('pisang') ? 10 : 5
-    xp += b
-    bonus.push(`bentuk ideal +${b}`)
+    xp += 5
+    bonus.push('bentuk ideal +5')
   }
   if (log.durationSec != null && log.durationSec <= 600) {
     xp += 5
     bonus.push('≤ 10 menit +5')
   }
-  if (has('kilat') && log.durationSec != null && log.durationSec < 300) {
+  const gap = prevTs == null ? 0 : daysBetween(prevTs, log.startedAt)
+  if (gap >= 3) {
     xp += 10
-    bonus.push('Petir Kilat +10')
+    bonus.push(`akhirnya keluar setelah ${gap} hari +10`)
   }
-  if (has('daun')) {
-    xp += 3
-    bonus.push('Daun +3')
-  }
-  if (has('minum') && waterToday >= 8) {
-    xp += 5
-    bonus.push('Mata Air +5')
-  }
-  if (has('kalong') && new Date(log.startedAt).getHours() < 4) {
-    xp += 5
-    bonus.push('Kalong +5')
-  }
-  if (has('sultan')) {
-    const extra = Math.round(xp * 0.2)
-    xp += extra
-    bonus.push(`Sultan +${extra}`)
-  }
-  return { xp, bonus }
+  return { xp, bonus, gap }
+}
+
+/** Saran saat lama tidak setor (pengguna sembelit). */
+export function constipationTip(days: number): { level: 'info' | 'warn' | 'danger'; text: string } | null {
+  if (days < 2) return null
+  if (days === 2)
+    return { level: 'info', text: '2 hari belum setor. Masih wajar, santai. Minum 2 gelas air hangat, makan pepaya atau kiwi, lalu jalan kaki 15 menit.' }
+  if (days === 3)
+    return { level: 'warn', text: '3 hari belum setor, mulai masuk sembelit. Perbanyak serat & air, gerak badan, lalu jongkok santai 5 menit setelah sarapan. Jangan ngeden, biarkan refleks usus yang bekerja.' }
+  if (days < 7)
+    return { level: 'warn', text: `${days} hari belum setor. Kalau perut kembung atau nyeri, tanyakan apoteker soal pelunak feses yang aman. Jangan dipakai rutin tanpa saran dokter.` }
+  return { level: 'danger', text: `Sudah ${days} hari. Sebaiknya periksa ke dokter, apalagi kalau perut keras, kembung hebat, muntah, atau tidak bisa kentut.` }
 }
 
 export function totalXp(logs: Log[], days: Map<string, Day>) {
@@ -333,4 +330,3 @@ export const TITLES = [
   'Legenda WC',
   'Sultan Kloset',
 ]
-export const jimatSlots = (level: number) => (level >= 6 ? 3 : level >= 3 ? 2 : 1)

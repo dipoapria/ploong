@@ -47,8 +47,8 @@ export function SessionSheet() {
     fire('ten', 600, NUDGE.ten)
   }, [Math.floor(s), open]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const kilat = a.jimat.includes('kilat')
-  const zen = a.jimat.includes('zen')
+  const kilat = a.style.tombol === 'tombol-petir'
+  const zen = true
   const C = 666
   const col = phase === 'safe' ? 'var(--mint-d)' : phase === 'long' ? 'var(--butter-d)' : 'var(--danger)'
   const bg = phase === 'safe' ? 'var(--mint)' : phase === 'long' ? 'var(--butter)' : 'var(--danger-l)'
@@ -93,7 +93,7 @@ export function SessionSheet() {
           {zen && <div className="zen" aria-hidden="true" />}
           <Cici
             mood={mood}
-            outfit={a.outfit}
+            outfit={a.outfitView}
             bump={bump}
             track
             className="sess-cici"
