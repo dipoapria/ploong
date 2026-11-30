@@ -19,13 +19,15 @@ export interface Settings {
   golden: boolean
   seasonal: boolean
   babble: BabbleMode
+  /** YYYY-MM-DD, diisi Kakak sendiri di Pengaturan (tidak disimpan di kode) */
+  birthday: string
 }
-const DEFAULT_SETTINGS: Settings = { sound: true, haptic: true, theme: 'auto', nudges: true, golden: true, seasonal: true, babble: 'panjang' }
+const DEFAULT_SETTINGS: Settings = { sound: true, haptic: true, theme: 'auto', nudges: true, golden: true, seasonal: true, babble: 'panjang', birthday: '' }
 
 /** Setelah berapa menit sesi terbuka dianggap "kelupaan". */
 export const FORGOT_MIN = 20
 
-export type SheetName = 'session' | 'log' | 'done' | 'return' | 'report' | 'wardrobe' | 'badge' | 'account' | null
+export type SheetName = 'session' | 'log' | 'done' | 'return' | 'report' | 'wardrobe' | 'badge' | 'account' | 'tema' | null
 
 export interface Draft {
   startedAt: number
@@ -60,6 +62,9 @@ interface AppCtx {
   style: Record<StyleCat, string>
   setStyle: (cat: StyleCat, id: string) => void
   unlockedStyles: string[]
+  /** bingkai yang sedang dipratinjau (5 detik) */
+  framePreview: string | null
+  previewFrame: (id: string) => void
   earnedIds: string[]
   xp: number
   lvl: ReturnType<typeof levelOf>
@@ -131,16 +136,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const xp = useMemo(() => totalXp(logs, days), [logs, days])
   const lvl = levelOf(xp)
   const farts = useMemo(() => [...days.values()].reduce((s, d) => s + (d.farts ?? 0), 0), [days])
-  const bctx: BadgeCtx = { logs, days, level: lvl.level, farts }
-  const earnedIds = useMemo(() => earned(bctx), [logs, days, lvl.level, farts]) // eslint-disable-line react-hooks/exhaustive-deps
+  const bctx: BadgeCtx = { logs, days, level: lvl.level, farts, birthday: settings.birthday }
+  const earnedIds = useMemo(() => earned(bctx), [logs, days, lvl.level, farts, settings.birthday]) // eslint-disable-line react-hooks/exhaustive-deps
   const unlockedStyles = useMemo(() => earnedIds.map(id => badgeById(id)!.style), [earnedIds])
-  // gaya yang belum terbuka (mis. setelah data dihapus) kembali ke bawaan
-  const style = Object.fromEntries(
-    (Object.keys(DEFAULT_STYLE) as StyleCat[]).map(c => [c, savedStyle[c] === DEFAULT_STYLE[c] || unlockedStyles.includes(savedStyle[c]) ? savedStyle[c] : DEFAULT_STYLE[c]]),
-  ) as Record<StyleCat, string>
+  // hanya bingkai yang butuh lencana; bingkai yang belum terbuka kembali ke Polos
+  const style = { ...savedStyle, bingkai: savedStyle.bingkai === DEFAULT_STYLE.bingkai || unlockedStyles.includes(savedStyle.bingkai) ? savedStyle.bingkai : DEFAULT_STYLE.bingkai }
+  const [framePreview, setFramePreview] = useState<string | null>(null)
+  const pvRef = useRef<number>()
+  const previewFrame = (id: string) => {
+    setFramePreview(id)
+    window.clearTimeout(pvRef.current)
+    pvRef.current = window.setTimeout(() => setFramePreview(null), 5000)
+  }
   const rh = rhythm(logs)
   const score = gutScore(logs)
-  const season = settings.seasonal ? currentSeason() : null
+  const season = settings.seasonal ? currentSeason(new Date(), settings.birthday) : null
   const outfitView = season ? { ...outfit, ...season.outfit } : outfit
 
   useEffect(() => void initSync(), [])
@@ -212,7 +222,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const b = badgeById(fresh[0])!
     SFX.fanfare()
     haptic('heavy')
-    toast(`${b.secret ? 'Lencana rahasia' : 'Lencana baru'}: ${b.icon} ${b.name}! Gaya baru terbuka`)
+    toast(`${b.secret ? 'Lencana rahasia' : 'Lencana baru'}: ${b.icon} ${b.name}! Bingkai baru terbuka`)
   }, [ready, earnedIds.join(), seen?.length, sheet]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- sesi setor ---------- */
@@ -271,7 +281,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     requestSync(800)
     const allLogs = [...logs, log].sort((a, b) => a.startedAt - b.startedAt)
     const after = levelOf(totalXp(allLogs, days)).level
-    const nowEarned = earned({ logs: allLogs, days, level: after, farts })
+    const nowEarned = earned({ logs: allLogs, days, level: after, farts, birthday: settings.birthday })
     const newBadges = nowEarned.filter(id => !(seen ?? []).includes(id))
     if (newBadges.length) await kvSet('seenBadges', [...(seen ?? []), ...newBadges])
     setSaved({ log, xp: gained, bonus, gap, newBadges, levelUp: after > before ? after : null, rhythm: rhythm(allLogs).days })
@@ -279,7 +289,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSheet('done')
     SFX.plung()
     window.setTimeout(SFX.flush, 250)
-    const kind = gap >= 4 && unlockedStyles.includes('perayaan-bendungan') ? 'bendungan' : perayaanKind(style.perayaan)
+    const kind = gap >= 4 ? 'bendungan' : perayaanKind(style.perayaan)
     window.setTimeout(kind === 'kembangapi' ? SFX.fanfare : SFX.yay, 1100)
     if (kind === 'pelangi') window.setTimeout(() => SFX.fart('triple'), 400)
     if (after > before) window.setTimeout(SFX.levelUp, 1900)
@@ -342,6 +352,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     style,
     setStyle,
     unlockedStyles,
+    framePreview,
+    previewFrame,
     earnedIds,
     xp,
     lvl,

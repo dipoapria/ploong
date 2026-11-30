@@ -905,6 +905,34 @@ export const ITEMS: Item[] = [
     ),
   },
   {
+    id: 'lampion', slot: 'hand', name: 'Lampion',
+    draw: () => (
+      <g>
+        <path d="M104 126 L108 92" stroke="#8B5A3C" strokeWidth={2} strokeLinecap="round" />
+        <path d="M108 92 L114 92" stroke="#3A2030" strokeWidth={1.4} />
+        <rect x={108} y={84} width={12} height={4} rx={1} fill="#F2B807" {...sk} strokeWidth={1} />
+        <ellipse cx={114} cy={98} rx={12} ry={10} fill="#E2414F" {...sk} />
+        <path d="M108 89 Q104 98 108 107 M114 88 V108 M120 89 Q124 98 120 107" fill="none" stroke="#B82A36" strokeWidth={1.2} />
+        <rect x={109} y={107} width={10} height={4} rx={1} fill="#F2B807" {...sk} strokeWidth={1} />
+        <path d="M114 111 V120" stroke="#F2B807" strokeWidth={2} />
+      </g>
+    ),
+  },
+  {
+    id: 'bunga-natal', slot: 'hand', name: 'Kue Jahe',
+    draw: () => (
+      <g>
+        <circle cx={110} cy={98} r={6} fill="#C98B4E" {...sk} strokeWidth={1.2} />
+        <path d="M110 104 L102 108 L100 112 L106 112 L110 110 L114 112 L120 112 L118 108 Z M104 106 L100 120 L106 120 L110 114 L114 120 L120 120 L116 106 Z" fill="#C98B4E" {...sk} strokeWidth={1.2} />
+        <circle cx={108} cy={97} r={0.9} fill={O} />
+        <circle cx={112} cy={97} r={0.9} fill={O} />
+        <path d="M108 100 q2 1.5 4 0" fill="none" stroke="#fff" strokeWidth={0.9} />
+        <circle cx={110} cy={110} r={1.2} fill="#E2414F" />
+        <circle cx={110} cy={114} r={1.2} fill="#7ED39A" />
+      </g>
+    ),
+  },
+  {
     id: 'ketupat', slot: 'hand', name: 'Ketupat',
     draw: () => (
       <g>

@@ -17,6 +17,7 @@ import { SFX } from './lib/sound'
 import { Gallery } from './dev/Gallery'
 import { Ambient, spawnTap } from './components/Ambient'
 import { AccountSheet } from './flows/AccountSheet'
+import { TemaSheet } from './flows/TemaSheet'
 
 type Tab = 'home' | 'stats' | 'care' | 'me'
 const TABS: { id: Tab; name: string; Icon: () => JSX.Element }[] = [
@@ -63,7 +64,7 @@ function Shell() {
   }
 
   return (
-    <main className={`app ${a.style.tombol}`} onPointerDown={onTapFx}>
+    <main className={`app ${a.style.tombol} ${a.framePreview ?? a.style.bingkai}`} onPointerDown={onTapFx}>
       <Ambient tema={a.style.tema} />
       <header className="top">
         <div className={`brand ${a.style.logo}`} aria-label="Ploong">
@@ -128,6 +129,7 @@ function Shell() {
       <BadgeSheet />
       <ReportSheet />
       <AccountSheet />
+      <TemaSheet />
 
       <AnimatePresence>
         {a.toastText && (

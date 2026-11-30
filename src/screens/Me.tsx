@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { useApp, type Settings } from '../state/app'
 import { Cici, auraOf } from '../cici/Cici'
 import { BADGES } from '../lib/badges'
-import { CATS, STYLES, isDefault } from '../lib/style'
 import { exportAll, wipeAll } from '../lib/db'
 import { useSync } from '../lib/sync'
+import { PUSH_MESSAGES, disablePush, enablePush } from '../lib/push'
 import { cloudConfigured } from '../lib/supabase'
 import { SFX } from '../lib/sound'
 import { HangerIcon } from '../components/icons'
@@ -53,54 +53,25 @@ export function Me() {
         </div>
       </div>
 
-      <button
-        className="bigbtn wardrobe-btn"
-        onClick={() => {
-          a.openSheet('wardrobe')
-          SFX.whoosh()
-        }}
-      >
-        <HangerIcon /> Lemari Cici
-      </button>
-
-      <div className="card">
-        <h3>
-          Gaya Ploong <span className="sub">dibuka dari lencana</span>
-        </h3>
-        {CATS.map(c => {
-          const opts = STYLES.filter(s => s.cat === c.id)
-          return (
-            <div className="stylerow" key={c.id}>
-              <div className="lbl">{c.name}</div>
-              <div className="stylechips">
-                {opts.map(o => {
-                  const unlocked = isDefault(o.id) || a.unlockedStyles.includes(o.id)
-                  const from = BADGES.find(b => b.style === o.id)
-                  return (
-                    <button
-                      key={o.id}
-                      className={`stylechip ${a.style[c.id] === o.id ? 'on' : ''} ${unlocked ? '' : 'locked'}`}
-                      onClick={() => {
-                        if (!unlocked) {
-                          SFX.uhoh()
-                          a.toast(from?.secret ? 'Terkunci: dari lencana rahasia' : `Terkunci: dapatkan lencana "${from?.name}"`)
-                          return
-                        }
-                        a.setStyle(c.id, o.id)
-                        SFX.sparkle()
-                        a.buzz()
-                        if (c.id === 'perayaan') a.confetti()
-                      }}
-                    >
-                      <span>{unlocked ? o.icon : '🔒'}</span>
-                      {unlocked || !from?.secret ? o.name : '???'}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )
-        })}
+      <div className="row2">
+        <button
+          className="bigbtn wardrobe-btn"
+          onClick={() => {
+            a.openSheet('wardrobe')
+            SFX.whoosh()
+          }}
+        >
+          <HangerIcon /> Lemari
+        </button>
+        <button
+          className="bigbtn wardrobe-btn alt"
+          onClick={() => {
+            a.openSheet('tema')
+            SFX.whoosh()
+          }}
+        >
+          🎨 Tema
+        </button>
       </div>
 
       <div className="card">
@@ -147,9 +118,23 @@ export function Me() {
         </div>
         <div className="set">
           <div>
-            Colekan menit ke-5 & 10<small>Saat Ploong ditutup: aktif setelah sinkron cloud dipasang</small>
+            Colekan menit 5, 10 & 20<small>Notifikasi walau Ploong ditutup (butuh akun & Ploong terpasang)</small>
           </div>
-          <Switch on={a.settings.nudges} onChange={v => set('nudges', v)} label="Colekan menit 5 dan 10" />
+          <Switch
+            on={a.settings.nudges}
+            onChange={async v => {
+              set('nudges', v)
+              try {
+                if (v) {
+                  const r = await enablePush()
+                  a.toast(PUSH_MESSAGES[r])
+                } else await disablePush()
+              } catch (e) {
+                a.toast(`Gagal menyalakan colekan: ${(e as Error).message}`)
+              }
+            }}
+            label="Colekan menit 5, 10, dan 20"
+          />
         </div>
         <div className="set">
           <div>
@@ -181,6 +166,12 @@ export function Me() {
               </button>
             ))}
           </div>
+        </div>
+        <div className="set">
+          <div>
+            Ulang tahun Kakak<small>Cici pakai baju pesta & ada lencana rahasia</small>
+          </div>
+          <input id="bday" type="date" className="dateinput" value={a.settings.birthday} onChange={e => set('birthday', e.target.value)} />
         </div>
         <div className="set">
           <div>

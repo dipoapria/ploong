@@ -2385,3 +2385,84 @@ table.report {
   letter-spacing: 0.4em;
   text-align: center;
 }
+
+/* ---------- Bingkai kartu dari lencana ---------- */
+.app:not(.bingkai-none) .card { position: relative; }
+.app:not(.bingkai-none) .card::after { content: var(--corner); position: absolute; top: -9px; right: -5px; font-size: 17px; line-height: 1; transform: rotate(14deg); pointer-events: none; animation: pop .5s cubic-bezier(.3,1.8,.5,1); }
+.app.bingkai-tetes { --corner: '💧'; }
+.app.bingkai-tetes .card { border: 2px dashed #7BC6F0; }
+.temaitem.pv.bingkai-tetes { border: 2px dashed #7BC6F0; }
+.app.bingkai-pisang { --corner: '🍌'; }
+.app.bingkai-pisang .card { border: 2.5px solid #F7C948; }
+.temaitem.pv.bingkai-pisang { border: 2.5px solid #F7C948; }
+.app.bingkai-petir { --corner: '⚡'; }
+.app.bingkai-petir .card { border: 2.5px solid #FFD24A; }
+.temaitem.pv.bingkai-petir { border: 2.5px solid #FFD24A; }
+.app.bingkai-air { --corner: '🫧'; }
+.app.bingkai-air .card { border: 4px double #5DB5E8; }
+.temaitem.pv.bingkai-air { border: 4px double #5DB5E8; }
+.app.bingkai-kalender { --corner: '📅'; }
+.app.bingkai-kalender .card { border: 2.5px dotted #D4588A; }
+.temaitem.pv.bingkai-kalender { border: 2.5px dotted #D4588A; }
+.app.bingkai-daun { --corner: '🍃'; }
+.app.bingkai-daun .card { border: 2.5px solid #9ED6B0; }
+.temaitem.pv.bingkai-daun { border: 2.5px solid #9ED6B0; }
+.app.bingkai-brokoli { --corner: '🥦'; }
+.app.bingkai-brokoli .card { border: 3px solid #4CAF6E; }
+.temaitem.pv.bingkai-brokoli { border: 3px solid #4CAF6E; }
+.app.bingkai-hati { --corner: '💗'; }
+.app.bingkai-hati .card { border: 2px dashed #FF6F9C; }
+.temaitem.pv.bingkai-hati { border: 2px dashed #FF6F9C; }
+.app.bingkai-angin { --corner: '💨'; }
+.app.bingkai-angin .card { border: 2px dashed #B9B0C0; }
+.temaitem.pv.bingkai-angin { border: 2px dashed #B9B0C0; }
+.app.bingkai-bintang { --corner: '✦'; }
+.app.bingkai-bintang .card { border: 2px solid #9C7FD6; }
+.temaitem.pv.bingkai-bintang { border: 2px solid #9C7FD6; }
+.app.bingkai-lup { --corner: '🔍'; }
+.app.bingkai-lup .card { border: 2px solid #8B5A3C; }
+.temaitem.pv.bingkai-lup { border: 2px solid #8B5A3C; }
+.app.bingkai-emas { --corner: '👑'; }
+.app.bingkai-emas .card { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg,#FFE48A,#E2A400,#FFF2B3,#C98B0B) border-box; }
+.temaitem.pv.bingkai-emas { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg,#FFE48A,#E2A400,#FFF2B3,#C98B0B) border-box; }
+.app.bingkai-ombak { --corner: '🌊'; }
+.app.bingkai-ombak .card { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg,#7BC6F0,#2E86C1,#9ED4F6) border-box; }
+.temaitem.pv.bingkai-ombak { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg,#7BC6F0,#2E86C1,#9ED4F6) border-box; }
+.app.bingkai-fajar { --corner: '🌅'; }
+.app.bingkai-fajar .card { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg,#FFA982,#FFD24A,#FF7FA8) border-box; }
+.temaitem.pv.bingkai-fajar { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg,#FFA982,#FFD24A,#FF7FA8) border-box; }
+.app.bingkai-pelangi { --corner: '🌈'; }
+.app.bingkai-pelangi .card { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg,#FF5C5C,#FF9F43,#FFD24A,#7ED39A,#5DB5E8,#9C7FD6) border-box; }
+.temaitem.pv.bingkai-pelangi { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg,#FF5C5C,#FF9F43,#FFD24A,#7ED39A,#5DB5E8,#9C7FD6) border-box; }
+.app.bingkai-kloset { --corner: '🚽'; }
+.app.bingkai-kloset .card { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, repeating-linear-gradient(45deg,#F2B807 0 6px,#FFFFFF 6px 12px) border-box; }
+.temaitem.pv.bingkai-kloset { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, repeating-linear-gradient(45deg,#F2B807 0 6px,#FFFFFF 6px 12px) border-box; }
+.app.bingkai-pena { --corner: '✏️'; }
+.app.bingkai-pena .card { border: 2.5px solid #9C7FD6; }
+.temaitem.pv.bingkai-pena { border: 2.5px solid #9C7FD6; }
+.app.bingkai-tujuh { --corner: '🎨'; }
+.app.bingkai-tujuh .card { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg,#8B5A3C,#C79676,#E6C6AD,#C79676,#8B5A3C) border-box; }
+.temaitem.pv.bingkai-tujuh { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg,#8B5A3C,#C79676,#E6C6AD,#C79676,#8B5A3C) border-box; }
+.app.bingkai-gerigi { --corner: '⚙️'; }
+.app.bingkai-gerigi .card { border: 3px dotted #8F8F9F; }
+.temaitem.pv.bingkai-gerigi { border: 3px dotted #8F8F9F; }
+.app.bingkai-lilin { --corner: '🕯️'; }
+.app.bingkai-lilin .card { border: 2px solid #F2C95A; }
+.temaitem.pv.bingkai-lilin { border: 2px solid #F2C95A; }
+.app.bingkai-kue { --corner: '🎂'; }
+.app.bingkai-kue .card { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, repeating-linear-gradient(90deg,#FF8FB1 0 10px,#FFF2B3 10px 20px,#9ED4F6 20px 30px) border-box; }
+.temaitem.pv.bingkai-kue { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, repeating-linear-gradient(90deg,#FF8FB1 0 10px,#FFF2B3 10px 20px,#9ED4F6 20px 30px) border-box; }
+.app.bingkai-petasan { --corner: '🎆'; }
+.app.bingkai-petasan .card { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg,#E2414F,#FFD24A,#E2414F) border-box; }
+.temaitem.pv.bingkai-petasan { border: 3px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg,#E2414F,#FFD24A,#E2414F) border-box; }
+
+.temagrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 10px; }
+.temaitem { background: var(--surface); border-radius: 18px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; box-shadow: 0 3px 0 var(--line); border: 2px solid var(--line); transition: transform .2s cubic-bezier(.3,1.8,.5,1); min-width: 0; }
+.temaitem:active { transform: scale(.92) rotate(-2deg); }
+.temaitem .ti { font-size: 24px; line-height: 1.1; }
+.temaitem b { font-size: 12.5px; line-height: 1.2; }
+.temaitem small { font-size: 10.5px; font-weight: 700; color: var(--muted); line-height: 1.2; }
+.temaitem.on { outline: 3px solid var(--pink-d); outline-offset: 2px; }
+.temaitem.locked { opacity: .6; }
+.wardrobe-btn.alt { background: var(--lilac); color: var(--lilac-d); box-shadow: 0 6px 0 var(--lilac-d); }
+.dateinput { font: inherit; font-weight: 800; font-size: 13px; color: var(--ink); background: var(--surface-2); border: 1.5px solid var(--line); border-radius: 12px; padding: 6px 8px; flex: none; }

@@ -38,7 +38,7 @@ export function BadgeSheet() {
         )}
       </div>
       <div className={`jimatcard ${got ? '' : 'locked'}`}>
-        <span className="tag">Membuka gaya · {cat.name}</span>
+        <span className="tag">Membuka {cat.id === 'bingkai' ? 'bingkai kartu' : cat.name}</span>
         <b>
           {hidden ? '???' : `${st.icon} ${st.name}`}
         </b>
@@ -62,7 +62,17 @@ export function BadgeSheet() {
           {on ? 'Lepas gaya ini' : 'Pakai sekarang'}
         </button>
       ) : (
-        <p className="muted small center">Dapatkan lencananya dulu untuk membuka gaya ini.</p>
+        <button
+          className="ghostbtn"
+          onClick={() => {
+            a.previewFrame(st.id)
+            a.openSheet(null)
+            SFX.sparkle()
+            a.toast('Pratinjau bingkai 5 detik')
+          }}
+        >
+          👀 Pratinjau 5 detik
+        </button>
       )}
     </Sheet>
   )

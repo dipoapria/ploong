@@ -1,9 +1,14 @@
-/* Gaya Ploong: tampilan aplikasi yang dibuka oleh lencana. */
+/*
+ * Menu Tema: semua pilihan tampilan Ploong di satu tempat.
+ * Warna & latar, sentuhan, tombol, perayaan, logo, dan aura bebas dipakai.
+ * BINGKAI (hiasan kecil di tepi kartu + stiker sudut) hanya terbuka dari lencana.
+ */
 
-export type StyleCat = 'tema' | 'sentuhan' | 'tombol' | 'perayaan' | 'logo' | 'aura'
+export type StyleCat = 'bingkai' | 'tema' | 'sentuhan' | 'tombol' | 'perayaan' | 'logo' | 'aura'
 
 export const CATS: { id: StyleCat; name: string; desc: string }[] = [
-  { id: 'tema', name: 'Tema', desc: 'Warna aplikasi & latar yang bergerak' },
+  { id: 'bingkai', name: 'Bingkai dari lencana', desc: 'Hiasan kecil di tepi kartu. Terbuka dari lencana' },
+  { id: 'tema', name: 'Warna & latar', desc: 'Warna aplikasi & latar yang bergerak' },
   { id: 'sentuhan', name: 'Sentuhan', desc: 'Efek setiap kali layar diketuk' },
   { id: 'tombol', name: 'Tombol Setor', desc: 'Kulit tombol Mulai Setor' },
   { id: 'perayaan', name: 'Perayaan', desc: 'Pesta setelah setoran disimpan' },
@@ -43,9 +48,37 @@ export const STYLES: StyleOpt[] = [
   { id: 'aura-none', cat: 'aura', name: 'Tanpa', desc: 'Cici tampil polos.', icon: '·' },
   { id: 'aura-hati', cat: 'aura', name: 'Hati Sembuh', desc: 'Hati kecil berkedip di sekitar Cici.', icon: '💗' },
   { id: 'aura-bintang', cat: 'aura', name: 'Bintang Pintar', desc: 'Bintang emas berkelip di sekitar Cici.', icon: '⭐' },
+  { id: 'bingkai-none', cat: 'bingkai', name: 'Polos', desc: 'Kartu tanpa bingkai.', icon: '▫️' },
+  ...(
+    [
+      ['tetes', 'Tetes Air', '💧'],
+      ['pisang', 'Pisang', '🍌'],
+      ['petir', 'Petir', '⚡'],
+      ['air', 'Gelas Penuh', '🫧'],
+      ['kalender', 'Kalender', '📅'],
+      ['daun', 'Daun Zen', '🍃'],
+      ['brokoli', 'Brokoli', '🥦'],
+      ['hati', 'Hati Sembuh', '💗'],
+      ['angin', 'Angin Lalu', '💨'],
+      ['bintang', 'Malam Bintang', '✦'],
+      ['lup', 'Detektif', '🔍'],
+      ['emas', 'Emas Sultan', '👑'],
+      ['ombak', 'Ombak', '🌊'],
+      ['fajar', 'Fajar', '🌅'],
+      ['pelangi', 'Pelangi', '🌈'],
+      ['kloset', 'Kloset Emas', '🚽'],
+      ['pena', 'Pena Teliti', '✏️'],
+      ['tujuh', 'Tujuh Rupa', '🎨'],
+      ['gerigi', 'Mesin Giling', '⚙️'],
+      ['lilin', 'Pertapa', '🕯️'],
+      ['kue', 'Ulang Tahun', '🎂'],
+      ['petasan', 'Tahun Baru', '🎆'],
+    ] as const
+  ).map(([k, name, icon]) => ({ id: `bingkai-${k}`, cat: 'bingkai' as StyleCat, name, desc: `Tepi kartu bergaya ${name.toLowerCase()} dengan stiker ${icon} di sudut.`, icon })),
 ]
 
 export const DEFAULT_STYLE: Record<StyleCat, string> = {
+  bingkai: 'bingkai-none',
   tema: 'tema-default',
   sentuhan: 'sentuhan-none',
   tombol: 'tombol-default',
