@@ -4,49 +4,42 @@ import { Sheet } from '../components/Sheet'
 import { Cici } from '../cici/Cici'
 import { Bubble } from '../components/Bubble'
 import { cloudConfigured } from '../lib/supabase'
-import { requestSync, sendCode, signOut, useSync, verifyCode } from '../lib/sync'
+import { requestSync, signIn, signOut, signUp, useSync } from '../lib/sync'
 import { ago } from '../lib/analysis'
 import { SFX } from '../lib/sound'
 
-/** Masuk dengan kode 6 angka dari email (lebih cocok untuk PWA iPhone daripada magic link). */
+/** Masuk dengan email + kata sandi (aman untuk Ploong yang dipasang di Layar Utama iPhone). */
 export function AccountSheet() {
   const a = useApp()
   const sync = useSync()
   const open = a.sheet === 'account'
   const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [step, setStep] = useState<'email' | 'code'>('email')
+  const [pw, setPw] = useState('')
+  const [show, setShow] = useState(false)
+  const [mode, setMode] = useState<'masuk' | 'daftar' | 'cekemail'>('masuk')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
   const close = () => a.openSheet(null)
-  const send = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErr(null)
     setBusy(true)
     try {
-      await sendCode(email.trim())
-      setStep('code')
-      SFX.ding()
-    } catch (x) {
-      setErr(`Kode belum terkirim: ${(x as Error).message}`)
-      SFX.uhoh()
-    } finally {
-      setBusy(false)
-    }
-  }
-  const verify = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setErr(null)
-    setBusy(true)
-    try {
-      await verifyCode(email.trim(), code.trim())
+      if (mode === 'daftar') {
+        const r = await signUp(email.trim(), pw)
+        if (r === 'confirm') {
+          setMode('cekemail')
+          SFX.ding()
+          return
+        }
+      } else await signIn(email.trim(), pw)
       SFX.yay()
       a.toast('Berhasil masuk! Data mulai disinkronkan')
-      setStep('email')
-      setCode('')
+      setPw('')
+      setMode('masuk')
     } catch (x) {
-      setErr(`Kodenya belum cocok: ${(x as Error).message}`)
+      setErr((x as Error).message)
       SFX.uhoh()
     } finally {
       setBusy(false)
@@ -91,34 +84,45 @@ export function AccountSheet() {
             </div>
           </div>
         </>
-      ) : step === 'email' ? (
-        <form className="authform" onSubmit={send}>
-          <p className="muted small">Masukkan email. Cici kirim kode 6 angka. Tanpa password, tanpa ribet.</p>
-          <input id="auth-email" type="email" inputMode="email" autoComplete="email" required placeholder="nama@email.com" value={email} onChange={e => setEmail(e.target.value)} />
-          <button className="bigbtn small" disabled={busy || !email.includes('@')}>
-            {busy ? 'Mengirim…' : 'Kirim kode'}
+      ) : mode === 'cekemail' ? (
+        <div className="authform">
+          <div className="say">
+            <Cici mood="excited" outfit={a.outfitView} />
+            <Bubble text={`Cici sudah kirim email konfirmasi ke ${email}. Buka emailnya, klik link konfirmasi (boleh di browser mana saja), lalu balik ke sini dan Masuk.`} />
+          </div>
+          <button type="button" className="bigbtn small" onClick={() => setMode('masuk')}>
+            Sudah konfirmasi, Masuk
           </button>
-        </form>
+        </div>
       ) : (
-        <form className="authform" onSubmit={verify}>
-          <p className="muted small">Kode sudah dikirim ke {email}. Cek kotak masuk atau folder spam.</p>
-          <input
-            id="auth-code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]{6,8}"
-            maxLength={8}
-            required
-            placeholder="123456"
-            className="codein"
-            value={code}
-            onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
-          />
-          <button className="bigbtn small" disabled={busy || code.length < 6}>
-            {busy ? 'Mengecek…' : 'Masuk'}
-          </button>
-          <button type="button" className="linkbtn" onClick={() => setStep('email')}>
-            Ganti email
+        <form className="authform" onSubmit={submit}>
+          <div className="seg wide">
+            <button type="button" aria-pressed={mode === 'masuk'} onClick={() => setMode('masuk')}>
+              Masuk
+            </button>
+            <button type="button" aria-pressed={mode === 'daftar'} onClick={() => setMode('daftar')}>
+              Daftar baru
+            </button>
+          </div>
+          <p className="muted small">{mode === 'daftar' ? 'Pertama kali? Buat akun sekali saja. Kata sandi minimal 6 karakter.' : 'Masuk supaya setoranmu tersimpan di cloud & ikut ke perangkat lain.'}</p>
+          <input id="auth-email" type="email" inputMode="email" autoComplete="email" required placeholder="nama@email.com" value={email} onChange={e => setEmail(e.target.value)} />
+          <div className="pwrow">
+            <input
+              id="auth-pw"
+              type={show ? 'text' : 'password'}
+              autoComplete={mode === 'daftar' ? 'new-password' : 'current-password'}
+              required
+              minLength={6}
+              placeholder="Kata sandi"
+              value={pw}
+              onChange={e => setPw(e.target.value)}
+            />
+            <button type="button" className="chip btnchip" onClick={() => setShow(v => !v)}>
+              {show ? 'Sembunyikan' : 'Lihat'}
+            </button>
+          </div>
+          <button className="bigbtn small" disabled={busy || !email.includes('@') || pw.length < 6}>
+            {busy ? 'Sebentar…' : mode === 'daftar' ? 'Daftar' : 'Masuk'}
           </button>
         </form>
       )}

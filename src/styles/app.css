@@ -2466,3 +2466,8 @@ table.report {
 .temaitem.locked { opacity: .6; }
 .wardrobe-btn.alt { background: var(--lilac); color: var(--lilac-d); box-shadow: 0 6px 0 var(--lilac-d); }
 .dateinput { font: inherit; font-weight: 800; font-size: 13px; color: var(--ink); background: var(--surface-2); border: 1.5px solid var(--line); border-radius: 12px; padding: 6px 8px; flex: none; }
+
+.seg.wide { width: 100%; }
+.seg.wide button { flex: 1; padding: 9px; font-size: 13px; }
+.pwrow { display: flex; gap: 8px; align-items: center; }
+.pwrow input { flex: 1; min-width: 0; }

@@ -49,18 +49,37 @@ const ls = {
 const iso = (t: number) => new Date(t).toISOString()
 const ms = (s: string) => Date.parse(s)
 
-/* ---------------- akun ---------------- */
-export async function sendCode(email: string) {
+/* ---------------- akun: email + kata sandi ---------------- */
+const pesan = (m: string) =>
+  /invalid login/i.test(m)
+    ? 'Email atau kata sandi salah.'
+    : /not confirmed/i.test(m)
+      ? 'Email belum dikonfirmasi. Buka email dari Supabase dan klik link konfirmasinya dulu.'
+      : /already registered/i.test(m)
+        ? 'Email ini sudah terdaftar. Pakai tombol Masuk.'
+        : /at least|weak/i.test(m)
+          ? 'Kata sandi terlalu pendek, minimal 6 karakter.'
+          : /rate limit/i.test(m)
+            ? 'Terlalu sering mencoba. Tunggu sebentar lalu ulangi.'
+            : m
+
+/** Daftar akun baru. Hasil 'confirm' = perlu klik link konfirmasi di email dulu. */
+export async function signUp(email: string, password: string): Promise<'ok' | 'confirm'> {
   const c = await sb()
   if (!c) throw new Error('Sinkron cloud belum disiapkan')
-  const { error } = await c.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })
-  if (error) throw error
+  const { data, error } = await c.auth.signUp({ email, password })
+  if (error) throw new Error(pesan(error.message))
+  if (data.session) {
+    requestSync(0)
+    return 'ok'
+  }
+  return 'confirm'
 }
-export async function verifyCode(email: string, token: string) {
+export async function signIn(email: string, password: string) {
   const c = await sb()
   if (!c) throw new Error('Sinkron cloud belum disiapkan')
-  const { error } = await c.auth.verifyOtp({ email, token, type: 'email' })
-  if (error) throw error
+  const { error } = await c.auth.signInWithPassword({ email, password })
+  if (error) throw new Error(pesan(error.message))
   requestSync(0)
 }
 export async function signOut() {
