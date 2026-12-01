@@ -69,7 +69,8 @@ const pesan = (m: string) =>
 export async function signUp(email: string, password: string): Promise<'ok' | 'confirm'> {
   const c = await sb()
   if (!c) throw new Error('Sinkron cloud belum disiapkan')
-  const { data, error } = await c.auth.signUp({ email, password })
+  // link konfirmasi diarahkan ke alamat Ploong yang sedang dipakai, bukan Site URL bawaan (localhost)
+  const { data, error } = await c.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } })
   if (error) throw new Error(pesan(error.message))
   if (data.session) {
     requestSync(0)
