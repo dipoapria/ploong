@@ -4,8 +4,9 @@ import { Cici, auraOf, type Mood } from '../cici/Cici'
 import { Bubble } from '../components/Bubble'
 import { ToiletIcon } from '../components/icons'
 import { FACTS, FART_LINES, LONG_PRESS_LINES, STREAK_BROKEN, TAP_LINES, greeting, pick } from '../lib/lines'
-import { FACTORS, addDays, ago, byDay, constipationTip, daysSince, dominantZone, fmtClock, stats } from '../lib/analysis'
+import { FACTORS, addDays, ago, byDay, constipationTip, daysSince, dominantZone, fmtClock, startOfDay, stats } from '../lib/analysis'
 import { dayKey, getKV, setKV } from '../lib/db'
+import { MARK_NO_BAB } from '../state/app'
 import { SFX } from '../lib/sound'
 
 const REACTIONS: { mood: Mood; sfx: () => void }[] = [
@@ -87,10 +88,43 @@ export function Home() {
   const sessionSec = a.session ? (now - a.session.startedAt) / 1000 : 0
 
   const quick = () => {
-    const t = Date.now()
-    a.setDraft({ startedAt: t - 7 * 60000, endedAt: t, durationSec: null, source: 'quick' })
-    a.openSheet('log')
+    a.logPast()
     SFX.whoosh()
+  }
+
+  /* ---- Cici bertanya kalau ada hari yang kosong (mungkin lupa dicatat) ---- */
+  const [skipped, setSkipped] = useState(() => {
+    try {
+      return localStorage.getItem('ploong-ask-skip') ?? ''
+    } catch {
+      return ''
+    }
+  })
+  const ask = useMemo(() => {
+    if (a.session || !a.logs.length) return null
+    const today = startOfDay(Date.now())
+    const yest = addDays(today, -1)
+    const bd = byDay(a.logs)
+    const answered = (k: string) => a.days.get(k)?.missions.includes(MARK_NO_BAB)
+    const at = (dayTs: number) => {
+      const [h, m] = (s.golden ?? '07.00').split('.').map(Number)
+      return new Date(dayTs).setHours(h, m, 0, 0)
+    }
+    const yk = dayKey(yest)
+    if (yest >= startOfDay(a.logs[0].startedAt) && !bd.has(yk) && !answered(yk) && skipped !== yk)
+      return { key: yk, at: at(yest), q: 'Kak, kemarin setor nggak? Di Ploong belum ada catatannya.' }
+    const tk = dayKey(today)
+    if (new Date().getHours() >= 18 && !bd.has(tk) && !answered(tk) && skipped !== tk)
+      return { key: tk, at: Date.now(), q: 'Hari ini udah setor belum, Kak? Kalau udah tapi lupa nyatet, catat sekarang aja.' }
+    return null
+  }, [a.session, a.logs, a.days, s.golden, skipped])
+  const skipAsk = (k: string) => {
+    setSkipped(k)
+    try {
+      localStorage.setItem('ploong-ask-skip', k)
+    } catch {
+      /* abaikan */
+    }
   }
 
   return (
@@ -123,6 +157,37 @@ export function Home() {
         </div>
       </div>
 
+      {ask && (
+        <div className="card askcard">
+          <p>
+            <b>Cici nanya:</b> {ask.q}
+          </p>
+          <div className="askbtns">
+            <button
+              className="bigbtn small"
+              onClick={() => {
+                a.logPast(ask.at)
+                SFX.whoosh()
+              }}
+            >
+              Udah, catat
+            </button>
+            <button
+              className="ghostbtn"
+              onClick={() => {
+                a.setNoBab(ask.key, true)
+                react('worried', 'Oke, Cici catat: nggak BAB. Minum air hangat & makan pepaya ya, Kak. Jangan dipaksa ngeden.', SFX.pop)
+              }}
+            >
+              Nggak BAB
+            </button>
+          </div>
+          <button className="linkbtn" onClick={() => skipAsk(ask.key)}>
+            Nanti aja
+          </button>
+        </div>
+      )}
+
       {a.season && <div className="season">🎉 Cici pakai baju {a.season.name}! Matikan di Aku → Pengaturan kalau tidak mau.</div>}
 
       {tip && ds != null && (
@@ -141,7 +206,7 @@ export function Home() {
       </button>
       <div className="row2">
         <button className="ghostbtn" onClick={quick}>
-          Barusan setor
+          Lupa catat? 📝
         </button>
         <button
           className="ghostbtn"

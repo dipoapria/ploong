@@ -1241,30 +1241,30 @@ canvas.confetti {
   grid-template-columns: repeat(7, 1fr);
   gap: 5px;
 }
-.cal i {
+.cal .cd {
   aspect-ratio: 1;
   border-radius: 8px;
   background: var(--surface-2);
   border: 1.5px dashed var(--line);
   max-width: 100%;
 }
-.cal i.ideal {
+.cal .cd.ideal {
   background: var(--mint-d);
   border: 0;
   opacity: 0.85;
 }
-.cal i.keras {
+.cal .cd.keras {
   background: var(--butter-d);
   border: 0;
   opacity: 0.75;
 }
-.cal i.lembek,
-.cal i.cair {
+.cal .cd.lembek,
+.cal .cd.cair {
   background: var(--lilac-d);
   border: 0;
   opacity: 0.75;
 }
-.cal i.today {
+.cal .cd.today {
   outline: 2px solid var(--pink);
   outline-offset: 1px;
 }
@@ -2471,3 +2471,23 @@ table.report {
 .seg.wide button { flex: 1; padding: 9px; font-size: 13px; }
 .pwrow { display: flex; gap: 8px; align-items: center; }
 .pwrow input { flex: 1; min-width: 0; }
+
+/* ---------- catat yang terlewat ---------- */
+.whenbox { display: flex; flex-direction: column; gap: 8px; background: var(--surface); border-radius: 20px; padding: 12px 14px; box-shadow: 0 3px 0 var(--line); }
+.whenbox .lbl { font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.whenline { font-size: 13px; color: var(--muted); }
+.whenline b { color: var(--ink); }
+.dtinput { font: inherit; font-weight: 800; font-size: 16px; color: var(--ink); background: var(--surface-2); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; width: 100%; }
+.dtinput:focus { outline: none; border-color: var(--pink); }
+.askcard { display: flex; flex-direction: column; gap: 10px; background: var(--lilac); box-shadow: 0 3px 0 var(--line); animation: pop .5s cubic-bezier(.3,1.8,.5,1); }
+.askcard p { line-height: 1.45; font-weight: 600; }
+.askbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.askbtns .bigbtn { font-size: 16px; padding: 12px; }
+.addpast { margin-bottom: 8px; }
+.hmain { text-align: left; padding: 0; min-width: 0; }
+.cal .cd { font-size: 11px; font-weight: 800; color: var(--muted); display: grid; place-items: center; padding: 0; }
+.cal .cd.ideal, .cal .cd.keras, .cal .cd.lembek, .cal .cd.cair { color: var(--surface); }
+.cal .cd.nobab { background: var(--surface-2); border: 1.5px solid var(--muted); color: var(--muted); }
+.cal .cd:active { transform: scale(.88); }
+.legend i.nb { border: 1.5px solid var(--muted); }
+.ghostbtn.on { background: var(--pink-l); color: var(--pink-d); }

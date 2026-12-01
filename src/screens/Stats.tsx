@@ -4,7 +4,8 @@ import { dec, fmtClock, fmtDate, fmtHM, insights, stats } from '../lib/analysis'
 import { BRISTOL } from '../lib/bristol'
 import { BristolArt } from '../components/BristolArt'
 import { Cici } from '../cici/Cici'
-import { deleteLog } from '../lib/db'
+import { dayKey } from '../lib/db'
+import { MARK_NO_BAB } from '../state/app'
 import { SFX } from '../lib/sound'
 
 function Trend({ data }: { data: (number | null)[] }) {
@@ -93,6 +94,9 @@ export function Stats() {
             Belum ada setoran. Tekan <b>Mulai Setor</b> di Beranda, nanti grafik, jam emas, dan detektif pemicu muncul di sini.
           </p>
         </div>
+        <button className="ghostbtn" onClick={() => a.logPast()}>
+          + Catat setoran yang terlewat
+        </button>
       </>
     )
 
@@ -144,7 +148,17 @@ export function Stats() {
         </h3>
         <div className="cal">
           {s.cal.map((c, i) => (
-            <i key={i} className={`${c.zone} ${i === 27 ? 'today' : ''}`} title={`${fmtDate(c.ts)}: ${c.count} setoran`} />
+            <button
+              key={i}
+              className={`cd ${c.zone || (a.days.get(dayKey(c.ts))?.missions.includes(MARK_NO_BAB) ? 'nobab' : '')} ${i === 27 ? 'today' : ''}`}
+              aria-label={`${fmtDate(c.ts)}: ${c.count} setoran`}
+              onClick={() => {
+                a.openDay(c.ts)
+                SFX.pop()
+              }}
+            >
+              {new Date(c.ts).getDate()}
+            </button>
           ))}
         </div>
         <div className="legend">
@@ -161,10 +175,15 @@ export function Stats() {
             Lembek/cair
           </span>
           <span>
+            <i className="nb" />
+            Tidak BAB
+          </span>
+          <span>
             <i className="none" />
-            Absen
+            Belum dicatat
           </span>
         </div>
+        <p className="muted small">Ketuk tanggal untuk melihat, menambah, atau mengubah setoran hari itu.</p>
       </div>
 
       <div className="card">
@@ -187,13 +206,16 @@ export function Stats() {
 
       <div className="card">
         <h3>
-          Riwayat setoran <span className="sub">{recent.length} terakhir</span>
+          Riwayat setoran <span className="sub">ketuk untuk ubah</span>
         </h3>
+        <button className="ghostbtn addpast" onClick={() => a.logPast()}>
+          + Catat setoran yang terlewat
+        </button>
         <div className="hist">
           {recent.map(l => (
             <div className="hrow" key={l.id}>
               <BristolArt n={l.bristol} className="hart" />
-              <div className="hmain">
+              <button className="hmain" onClick={() => a.editLog(l)}>
                 <b>
                   Tipe {l.bristol} · {BRISTOL[l.bristol - 1].name}
                 </b>
@@ -201,8 +223,9 @@ export function Stats() {
                   {fmtDate(l.startedAt)}, {fmtHM(l.startedAt)} · {l.durationSec == null ? 'durasi ?' : fmtClock(l.durationSec)}
                   {(l.blood ?? 0) > 0 && ' · ada darah'}
                   {(l.effort ?? 0) >= 4 && ' · ngeden berat'}
+                  {l.source === 'quick' && ' · dicatat belakangan'}
                 </small>
-              </div>
+              </button>
               <button
                 className={`hdel ${confirm === l.id ? 'on' : ''}`}
                 onClick={() => {
@@ -211,10 +234,8 @@ export function Stats() {
                     SFX.uhoh()
                     return
                   }
-                  void deleteLog(l.id)
+                  void a.removeLog(l.id)
                   setConfirm(null)
-                  SFX.flush()
-                  a.toast('Setoran dihapus')
                 }}
                 aria-label="Hapus setoran"
               >

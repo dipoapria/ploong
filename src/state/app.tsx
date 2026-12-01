@@ -27,13 +27,19 @@ const DEFAULT_SETTINGS: Settings = { sound: true, haptic: true, theme: 'auto', n
 /** Setelah berapa menit sesi terbuka dianggap "kelupaan". */
 export const FORGOT_MIN = 20
 
-export type SheetName = 'session' | 'log' | 'done' | 'return' | 'report' | 'wardrobe' | 'badge' | 'account' | 'tema' | null
+export type SheetName = 'session' | 'log' | 'done' | 'return' | 'report' | 'wardrobe' | 'badge' | 'account' | 'tema' | 'day' | null
+
+/** Penanda di day.missions: Kakak menjawab "hari itu memang tidak BAB" (bukan lupa catat). */
+export const MARK_NO_BAB = 'tanya:belum'
 
 export interface Draft {
   startedAt: number
   endedAt: number
   durationSec: number | null
   source: Log['source']
+  /** kalau diisi: mengubah catatan lama, bukan membuat baru */
+  editId?: string
+  prefill?: Partial<Log>
 }
 export interface Saved {
   log: Log
@@ -84,6 +90,15 @@ interface AppCtx {
   saved: Saved | null
   badgeView: string | null
   showBadge: (id: string) => void
+  /** awal hari (ms) yang sedang dibuka dari kalender */
+  dayView: number | null
+  openDay: (ts: number) => void
+  /** buka lembar catat untuk setoran yang sudah lewat; `at` = perkiraan jam selesai */
+  logPast: (at?: number) => void
+  editLog: (l: Log) => void
+  saveEdit: (id: string, changes: Partial<Log>) => Promise<void>
+  removeLog: (id: string) => Promise<void>
+  setNoBab: (date: string, on: boolean) => void
   startSession: () => Promise<void>
   finishSession: () => Promise<void>
   cancelSession: () => Promise<void>
@@ -199,6 +214,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [draftState, setDraft] = useState<Draft | null>(null)
   const [saved, setSaved] = useState<Saved | null>(null)
   const [badgeView, setBadgeView] = useState<string | null>(null)
+  const [dayView, setDayView] = useState<number | null>(null)
+  const openDay = (ts: number) => {
+    setDayView(ts)
+    setSheet('day')
+  }
+  const logPast = (at?: number) => {
+    const t = Math.min(at ?? Date.now(), Date.now())
+    setDraft({ startedAt: t - 7 * 60000, endedAt: t, durationSec: null, source: 'quick' })
+    setSheet('log')
+  }
+  const editLog = (l: Log) => {
+    setDraft({ startedAt: l.startedAt, endedAt: l.endedAt, durationSec: l.durationSec, source: l.source, editId: l.id, prefill: l })
+    setSheet('log')
+  }
+  const saveEdit = async (id: string, changes: Partial<Log>) => {
+    await db.logs.update(id, { ...changes, updatedAt: Date.now(), dirty: 1 })
+    requestSync(800)
+    setDraft(null)
+    setSheet(null)
+    SFX.plop()
+    haptic('medium')
+    toast('Catatan setoran diperbarui')
+  }
+  const removeLog = async (id: string) => {
+    await db.logs.update(id, { deleted: 1, dirty: 1, updatedAt: Date.now() })
+    requestSync(800)
+    SFX.flush()
+    toast('Setoran dihapus')
+  }
+  const setNoBab = (date: string, on: boolean) => {
+    void updateDay(date, d => {
+      d.missions = on ? [...d.missions.filter(m => m !== MARK_NO_BAB), MARK_NO_BAB] : d.missions.filter(m => m !== MARK_NO_BAB)
+    }).then(() => requestSync())
+    SFX.tap()
+    haptic()
+  }
   const openSheet = useCallback((s: SheetName) => setSheet(s), [])
   const showBadge = (id: string) => {
     setBadgeView(id)
@@ -278,6 +329,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const prev = logs.filter(l => l.startedAt < draft.startedAt).pop()
     const { xp: gained, bonus, gap } = xpForLog({ ...draft, bristol: extra.bristol }, prev?.startedAt ?? null)
     const log = await saveLog({ ...draft, ...extra, xp: gained })
+    // ternyata hari itu ada setoran: hapus tanda "tidak BAB" kalau pernah dijawab
+    const lk = dayKey(log.startedAt)
+    if (days.get(lk)?.missions.includes(MARK_NO_BAB)) await updateDay(lk, d => void (d.missions = d.missions.filter(m => m !== MARK_NO_BAB)))
     requestSync(800)
     const allLogs = [...logs, log].sort((a, b) => a.startedAt - b.startedAt)
     const after = levelOf(totalXp(allLogs, days)).level
@@ -373,6 +427,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     saved,
     badgeView,
     showBadge,
+    dayView,
+    openDay,
+    logPast,
+    editLog,
+    saveEdit,
+    removeLog,
+    setNoBab,
     startSession,
     finishSession,
     cancelSession,

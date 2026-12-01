@@ -18,6 +18,7 @@ import { Gallery } from './dev/Gallery'
 import { Ambient, spawnTap } from './components/Ambient'
 import { AccountSheet } from './flows/AccountSheet'
 import { TemaSheet } from './flows/TemaSheet'
+import { DaySheet } from './flows/DaySheet'
 import { useSync } from './lib/sync'
 
 type Tab = 'home' | 'stats' | 'care' | 'me'
@@ -135,6 +136,7 @@ function Shell() {
       <ReportSheet />
       <AccountSheet />
       <TemaSheet />
+      <DaySheet />
 
       <AnimatePresence>
         {a.toastText && (

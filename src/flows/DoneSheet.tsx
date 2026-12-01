@@ -4,7 +4,7 @@ import { Cici, auraOf } from '../cici/Cici'
 import { BRISTOL } from '../lib/bristol'
 import { COMEBACK_LINES, DONE_LINES, pick } from '../lib/lines'
 import { styleById } from '../lib/style'
-import { fmtClock } from '../lib/analysis'
+import { fmtClock, fmtDate, startOfDay } from '../lib/analysis'
 import { badgeById } from '../lib/badges'
 import { SFX } from '../lib/sound'
 import { useMemo } from 'react'
@@ -29,6 +29,7 @@ export function DoneSheet({ onHome }: { onHome: () => void }) {
           ))}
         </div>
         <p className="sessmsg">{line}</p>
+        {startOfDay(s.log.startedAt) !== startOfDay(Date.now()) && <span className="chip pink">📅 Dicatat untuk {fmtDate(s.log.startedAt)}</span>}
         <div className="xp">+{s.xp} XP</div>
         {s.bonus.length > 0 && <p className="bonus">{s.bonus.join(' · ')}</p>}
         {s.levelUp && (
